@@ -229,7 +229,7 @@
     "canvas": {
       "today": "OGGI",
       "closeEvents": "{{count}} eventi ravvicinati",
-      "footnote": "Rotella per zoomare · trascina per scorrere · clic sulla linea per aggiungere un evento"
+      "footnote": "Rotella per zoomare · trascina per scorrere · doppio clic per aggiungere un evento"
     },
     "category": {
       "title": "Categorie della Timeline",

@@ -229,7 +229,7 @@
     "canvas": {
       "today": "TODAY",
       "closeEvents": "{{count}} close events",
-      "footnote": "Scroll wheel to zoom · drag to scroll · click on timeline to add an event"
+      "footnote": "Scroll wheel to zoom · drag to scroll · double-click to add an event"
     },
     "category": {
       "title": "Timeline Categories",

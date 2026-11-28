@@ -271,8 +271,10 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
 
   const endDrag = () => setIsPanning(false);
 
+  // Nuovo evento solo con doppio clic sullo sfondo: il clic singolo serve a
+  // scorrere/deselezionare (i marker fermano la propagazione dei loro clic).
   const handleTrackClick = (e: React.MouseEvent) => {
-    if (didDrag.current) return;
+    if (e.detail !== 2 || didDrag.current) return;
     const rect = containerRef.current?.getBoundingClientRect();
     if (!rect) return;
     const x = e.clientX - rect.left;
@@ -295,7 +297,7 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
           height: "100%",
           overflow: "hidden",
           backgroundColor: colors.bgVoid,
-          cursor: isPanning ? "grabbing" : "crosshair",
+          cursor: isPanning ? "grabbing" : "grab",
           userSelect: "none",
         }}
       >
