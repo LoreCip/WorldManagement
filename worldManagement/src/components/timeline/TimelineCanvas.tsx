@@ -446,7 +446,7 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
                 {slash(mid + 6)}
                 <TextChip
                   x={mid}
-                  y={axisY + 30}
+                  y={axisY + 46}
                   text={`≈ ${formatDuration(g.start, g.end, "year")}`}
                   color={colors.textSecondary}
                   fontWeight={600}
