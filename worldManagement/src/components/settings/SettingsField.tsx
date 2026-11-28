@@ -1,51 +1,85 @@
 import React from "react";
 import { SettingDefinition } from "../../types/settingsRegistry";
-import { colors, fonts } from "../theme/theme";
-import {
-  BooleanSettingInput,
-  SelectSettingInput,
-  NumberSettingInput,
-  TextSettingInput,
-  ColorSettingInput,
-} from "./SettingInputs";
+import { useLocalization } from "../../context/LocalizationContext";
+import { colors, fonts, radii } from "../theme/theme";
 
 interface SettingsFieldProps {
   definition: SettingDefinition;
-  value: boolean | number | string | unknown;
+  value: boolean | number | string | undefined;
   onChange: (value: boolean | number | string) => void;
 }
 
+const inputStyle: React.CSSProperties = {
+  padding: "0.45rem 0.6rem",
+  backgroundColor: colors.bgManuscript,
+  border: `1px solid ${colors.borderSubtle}`,
+  borderRadius: radii.sm,
+  fontFamily: fonts.body,
+  fontSize: "0.85rem",
+  minWidth: "200px",
+};
+
 export const SettingsField: React.FC<SettingsFieldProps> = ({ definition, value, onChange }) => {
+  const { t } = useLocalization();
+  const baseKey = `settings.registry.${definition.key}`;
+  const descriptionKey = `${baseKey}.description`;
+  const description = t(descriptionKey);
+
   const renderControl = () => {
     switch (definition.type) {
       case "boolean":
-        return <BooleanSettingInput value={Boolean(value)} onChange={onChange} />;
-
+        return (
+          <label style={{ display: "flex", alignItems: "center", cursor: "pointer" }}>
+            <input
+              type="checkbox"
+              checked={Boolean(value)}
+              onChange={(e) => onChange(e.target.checked)}
+            />
+          </label>
+        );
       case "select":
         return (
-          <SelectSettingInput
+          <select
             value={String(value)}
-            options={definition.options ?? []}
-            onChange={onChange}
-          />
+            onChange={(e) => onChange(e.target.value)}
+            style={inputStyle}
+          >
+            {definition.optionKeys?.map((opt) => (
+              <option key={opt} value={opt}>
+                {t(`${baseKey}.options.${opt}`)}
+              </option>
+            ))}
+          </select>
         );
-
       case "number":
         return (
-          <NumberSettingInput
+          <input
+            type="number"
             value={Number(value)}
             min={definition.min}
             max={definition.max}
-            onChange={onChange}
+            onChange={(e) => onChange(Number(e.target.value))}
+            style={{ ...inputStyle, minWidth: "100px" }}
           />
         );
-
       case "color":
-        return <ColorSettingInput value={String(value)} onChange={onChange} />;
-
-      case "text":
+        return (
+          <input
+            type="color"
+            value={String(value)}
+            onChange={(e) => onChange(e.target.value)}
+            style={{ ...inputStyle, width: "48px", height: "32px", padding: "2px", minWidth: 0 }}
+          />
+        );
       default:
-        return <TextSettingInput value={String(value)} onChange={onChange} />;
+        return (
+          <input
+            type="text"
+            value={String(value)}
+            onChange={(e) => onChange(e.target.value)}
+            style={inputStyle}
+          />
+        );
     }
   };
 
@@ -69,11 +103,11 @@ export const SettingsField: React.FC<SettingsFieldProps> = ({ definition, value,
             color: colors.textPrimary,
           }}
         >
-          {definition.label}
+          {t(`${baseKey}.label`)}
         </div>
-        {definition.description && (
+        {description !== descriptionKey && (
           <div style={{ fontSize: "0.78rem", color: colors.textFaint, marginTop: "0.2rem" }}>
-            {definition.description}
+            {description}
           </div>
         )}
       </div>

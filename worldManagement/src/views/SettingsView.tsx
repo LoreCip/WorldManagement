@@ -1,27 +1,19 @@
-import React, { useMemo } from "react";
+import React from "react";
 import { useSettings } from "../context/SettingsContext";
-import { useSettingsRegistry, SettingDefinition } from "../types/settingsRegistry";
+import { settingsRegistry } from "../types/settingsRegistry";
 import { SettingsField } from "../components/settings/SettingsField";
 import { WorldSwitcher } from "../components/settings/WorldSwitcher";
 import { colors, fonts } from "../components/theme/theme";
 import { useLocalization } from "../context/LocalizationContext";
 
+// Impostazioni raggruppate per categoria, nell'ordine del registro.
+const GROUPED = new Map<string, (typeof settingsRegistry)[number][]>();
+for (const d of settingsRegistry)
+  GROUPED.set(d.categoryKey, [...(GROUPED.get(d.categoryKey) ?? []), d]);
+
 export const SettingsView: React.FC = () => {
   const { t } = useLocalization();
   const { isLoaded, getSetting, setSetting } = useSettings();
-
-  // Otteniamo il registro localizzato in tempo reale
-  const settingsRegistry = useSettingsRegistry();
-
-  const grouped = useMemo(() => {
-    const map = new Map<string, SettingDefinition[]>();
-    for (const def of settingsRegistry) {
-      const list = map.get(def.category) ?? [];
-      list.push(def);
-      map.set(def.category, list);
-    }
-    return Array.from(map.entries());
-  }, [settingsRegistry]); // Ricalcola il raggruppamento ad ogni cambio lingua
 
   if (!isLoaded) {
     return (
@@ -59,8 +51,8 @@ export const SettingsView: React.FC = () => {
 
       <div style={{ maxWidth: "680px" }}>
         <WorldSwitcher />
-        {grouped.map(([category, defs]) => (
-          <div key={category} style={{ marginBottom: "2.2rem" }}>
+        {[...GROUPED].map(([categoryKey, defs]) => (
+          <div key={categoryKey} style={{ marginBottom: "2.2rem" }}>
             <h2
               style={{
                 fontFamily: fonts.display,
@@ -71,13 +63,13 @@ export const SettingsView: React.FC = () => {
                 borderBottom: `1px solid ${colors.border}`,
               }}
             >
-              {category}
+              {t(categoryKey)}
             </h2>
             {defs.map((def) => (
               <SettingsField
                 key={def.key}
                 definition={def}
-                value={getSetting(def.key) ?? def.defaultValue}
+                value={getSetting(def.key)}
                 onChange={(v) => setSetting(def.key, v)}
               />
             ))}

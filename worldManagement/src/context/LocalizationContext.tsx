@@ -19,7 +19,6 @@ const FALLBACK_LOCALE = "it";
 
 interface LocalizationContextType {
   t: (key: string, vars?: Record<string, string | number>) => string;
-  language: string;
 }
 
 const LocalizationContext = createContext<LocalizationContextType | null>(null);
@@ -44,11 +43,8 @@ function interpolate(str: string, vars?: Record<string, string | number>): strin
 }
 
 export const LocalizationProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { getSetting, isLoaded } = useSettings();
-
-  const language = isLoaded
-    ? getSetting("localization_language") || FALLBACK_LOCALE
-    : FALLBACK_LOCALE;
+  const { getSetting } = useSettings();
+  const language = getSetting("localization_language") || FALLBACK_LOCALE;
 
   const dict = LOCALES[language] ?? LOCALES[FALLBACK_LOCALE];
 
@@ -63,9 +59,7 @@ export const LocalizationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     };
   }, [dict, language]);
 
-  return (
-    <LocalizationContext.Provider value={{ t, language }}>{children}</LocalizationContext.Provider>
-  );
+  return <LocalizationContext.Provider value={{ t }}>{children}</LocalizationContext.Provider>;
 };
 
 export const useLocalization = () => {

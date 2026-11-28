@@ -1,40 +1,18 @@
-import { useLocalization } from "../context/LocalizationContext";
-
 export type SettingType = "boolean" | "select" | "text" | "number" | "color";
 
-export interface SettingOption {
-  value: string;
-  label: string;
-}
-
-export interface SettingDefinition<T = unknown> {
+// Definizione di un'impostazione. Etichette, descrizioni e opzioni vengono
+// tradotte in UI da settings.registry.<key>.{label,description,options.<opt>}.
+export interface SettingDefinition {
   key: string; // chiave univoca, usata anche come chiave nel DB
-  label: string;
-  description?: string;
-  category: string; // raggruppamento nella UI (es. "Generale", "Timeline")
-  type: SettingType;
-  defaultValue: T;
-  options?: SettingOption[]; // richiesto solo per type: "select"
-  min?: number; // richiesto solo per type: "number"
-  max?: number;
-}
-
-// Forma "grezza" (pre-localizzazione) di una definizione: usata solo per
-// validare rawSettingsRegistry con `satisfies`, cosi le chiavi restano
-// letterali (necessario per AppSettingsValues) senza dover castare ogni
-// `type` con `as SettingType` come in versioni precedenti.
-interface RawSettingDefinition {
-  key: string;
-  categoryKey: string;
+  categoryKey: string; // raggruppamento nella UI (chiave di traduzione)
   type: SettingType;
   defaultValue: boolean | number | string;
-  optionKeys?: readonly string[];
-  min?: number;
+  optionKeys?: readonly string[]; // solo per type: "select"
+  min?: number; // solo per type: "number"
   max?: number;
 }
 
-// Struttura base delle impostazioni
-export const rawSettingsRegistry = [
+export const settingsRegistry = [
   {
     key: "confirm_before_delete",
     categoryKey: "settings.categories.general",
@@ -169,44 +147,7 @@ export const rawSettingsRegistry = [
     defaultValue: "it",
     optionKeys: ["it", "en"],
   },
-] as const satisfies readonly RawSettingDefinition[];
-
-// Funzione dinamica che traduce il registro
-export function getLocalizedSettingsRegistry(t: (key: string) => string): SettingDefinition[] {
-  return rawSettingsRegistry.map((item) => {
-    const baseKey = `settings.registry.${item.key}`;
-    const descriptionKey = `${baseKey}.description`;
-    const description = t(descriptionKey);
-
-    const options =
-      "optionKeys" in item
-        ? item.optionKeys.map((opt) => ({
-            value: opt,
-            label: t(`${baseKey}.options.${opt}`),
-          }))
-        : undefined;
-
-    return {
-      key: item.key,
-      label: t(`${baseKey}.label`),
-      ...(description !== descriptionKey ? { description } : {}),
-      category: t(item.categoryKey),
-      type: item.type,
-      defaultValue: item.defaultValue,
-      min: "min" in item ? item.min : undefined,
-      max: "max" in item ? item.max : undefined,
-      options,
-    };
-  });
-}
-
-// Hook React per i componenti UI
-export function useSettingsRegistry(): SettingDefinition[] {
-  const { t } = useLocalization();
-  return getLocalizedSettingsRegistry(t);
-}
-
-export const settingsRegistry: SettingDefinition[] = getLocalizedSettingsRegistry((key) => key);
+] as const satisfies readonly SettingDefinition[];
 
 // Mappa il `type` di ogni setting al tipo TS del suo valore effettivo.
 type SettingValueOf<T extends SettingType> = T extends "boolean"
@@ -218,5 +159,7 @@ type SettingValueOf<T extends SettingType> = T extends "boolean"
       : never;
 
 export type AppSettingsValues = {
-  [D in (typeof rawSettingsRegistry)[number] as D["key"]]: SettingValueOf<D["type"]>;
+  [D in (typeof settingsRegistry)[number] as D["key"]]: SettingValueOf<D["type"]>;
 };
+
+export type SettingKey = keyof AppSettingsValues;

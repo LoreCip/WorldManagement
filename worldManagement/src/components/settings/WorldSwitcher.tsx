@@ -21,8 +21,16 @@ const inputStyle: React.CSSProperties = {
 export const WorldSwitcher: React.FC = () => {
   const { t } = useLocalization();
   const confirm = useConfirm();
-  const { worlds, isLoaded, error, clearError, createWorld, switchWorld, renameWorld, deleteWorld } =
-    useWorlds();
+  const {
+    worlds,
+    isLoaded,
+    error,
+    clearError,
+    createWorld,
+    switchWorld,
+    renameWorld,
+    deleteWorld,
+  } = useWorlds();
 
   const [newName, setNewName] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -88,7 +96,9 @@ export const WorldSwitcher: React.FC = () => {
         </div>
       )}
 
-      <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem", marginBottom: "0.9rem" }}>
+      <div
+        style={{ display: "flex", flexDirection: "column", gap: "0.4rem", marginBottom: "0.9rem" }}
+      >
         {worlds.map((world) => {
           const isEditing = editingId === world.id;
           return (
