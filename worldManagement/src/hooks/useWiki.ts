@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { invokeSafe, invokeOrThrow } from "../lib/ipc";
+import { invokeSafe, invokeOk } from "../lib/ipc";
 import { useLocalization } from "../context/LocalizationContext";
 import { useConfirm } from "../components/common/ConfirmDialog";
 import { Article, ArticleItem } from "../types/wiki";
@@ -126,11 +126,7 @@ export function useWiki() {
     const confirmed = await confirm(t("wiki.hook.deleteArticleConfirm"));
     if (!confirmed) return;
 
-    try {
-      await invokeOrThrow<void>("delete_article", { id: currentArticle.id });
-    } catch {
-      return;
-    }
+    if (!(await invokeOk("delete_article", { id: currentArticle.id }))) return;
 
     setCurrentArticle(EMPTY_ARTICLE);
     savedSnapshotRef.current = JSON.stringify(EMPTY_ARTICLE);

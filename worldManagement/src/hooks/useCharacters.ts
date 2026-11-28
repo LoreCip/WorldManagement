@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { invokeSafe, invokeOrThrow } from "../lib/ipc";
+import { invokeSafe, invokeOk } from "../lib/ipc";
 import { useLocalization } from "../context/LocalizationContext";
 import { useToast } from "../components/common/Toast";
 import { useConfirm } from "../components/common/ConfirmDialog";
@@ -133,11 +133,7 @@ export function useCharacters() {
     async (id: string) => {
       if (!id || !(await confirm(t("characters.hook.deleteSheetConfirm")))) return;
 
-      try {
-        await invokeOrThrow<void>("delete_character_sheet", { id });
-      } catch {
-        return;
-      }
+      if (!(await invokeOk("delete_character_sheet", { id }))) return;
 
       setSelectedSheet(null);
       await loadInitialData();

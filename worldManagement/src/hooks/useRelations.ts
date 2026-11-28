@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { invokeSafe, invokeOrThrow } from "../lib/ipc";
+import { invokeSafe, invokeOk } from "../lib/ipc";
 import {
   GraphEdgeData,
   GraphNodeData,
@@ -79,11 +79,7 @@ export function useRelations() {
 
   const deleteView = useCallback(
     async (id: string) => {
-      try {
-        await invokeOrThrow<void>("delete_graph_view", { id });
-      } catch {
-        return;
-      }
+      if (!(await invokeOk("delete_graph_view", { id }))) return;
       if (currentViewId === id) setCurrentViewId(null);
       await loadAll();
     },
@@ -171,11 +167,7 @@ export function useRelations() {
 
   const deleteNode = useCallback(
     async (id: string) => {
-      try {
-        await invokeOrThrow<void>("delete_graph_node", { id });
-      } catch {
-        return;
-      }
+      if (!(await invokeOk("delete_graph_node", { id }))) return;
       await loadAll();
     },
     [loadAll],
@@ -235,11 +227,7 @@ export function useRelations() {
 
   const deleteEdge = useCallback(
     async (id: string) => {
-      try {
-        await invokeOrThrow<void>("delete_graph_edge", { id });
-      } catch {
-        return;
-      }
+      if (!(await invokeOk("delete_graph_edge", { id }))) return;
       await loadAll();
     },
     [loadAll],

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { invokeSafe } from "../lib/ipc";
+import { invokeSafe, invokeOk } from "../lib/ipc";
 import { settingsRegistry, AppSettingsValues } from "../types/settingsRegistry";
 
 export interface GetSetting {
@@ -54,10 +54,8 @@ export function useSettingsInternal() {
   const setSetting = useCallback(
     (async (key: string, value: boolean | number | string) => {
       setValues((prev) => ({ ...prev, [key]: value })); // aggiornamento ottimistico
-      const result = await invokeSafe("save_setting", { key, value: JSON.stringify(value) });
-      if (result === null) {
-        console.error(`Salvataggio impostazione "${key}" fallito`);
-      }
+      // Errore gia loggato da invokeOrThrow
+      await invokeOk("save_setting", { key, value: JSON.stringify(value) });
     }) as SetSetting,
     [],
   );

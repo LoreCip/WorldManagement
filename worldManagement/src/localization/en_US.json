@@ -164,7 +164,12 @@
   "maps": {
     "hook": {
       "deleteMapConfirm": "Are you sure you want to delete this map? Its portals will be deleted too.",
-      "deletePortalConfirm": "Are you sure you want to delete this portal?"
+      "deletePortalConfirm": "Are you sure you want to delete this portal?",
+      "loadDetailsError": "Unable to load the map details.",
+      "loadListError": "Unable to load the map list.",
+      "addPortalError": "Unable to create the portal.",
+      "deletePortalError": "Unable to delete the portal.",
+      "deleteMapError": "Unable to delete the map."
     },
     "map": "MAP",
     "dropImage": "📂 Drop image here to add a new map",

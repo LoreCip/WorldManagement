@@ -164,7 +164,12 @@
   "maps": {
     "hook": {
       "deleteMapConfirm": "Sei sicuro di voler eliminare questa mappa? Anche i suoi portali verranno eliminati.",
-      "deletePortalConfirm": "Sei sicuro di voler eliminare questo portale?"
+      "deletePortalConfirm": "Sei sicuro di voler eliminare questo portale?",
+      "loadDetailsError": "Impossibile caricare i dettagli della mappa.",
+      "loadListError": "Impossibile caricare l'elenco delle mappe.",
+      "addPortalError": "Impossibile creare il portale.",
+      "deletePortalError": "Impossibile eliminare il portale.",
+      "deleteMapError": "Impossibile eliminare la mappa."
     },
     "map": "MAPPA",
     "dropImage": "📂 Rilascia qui l'immagine per aggiungere una nuova mappa",

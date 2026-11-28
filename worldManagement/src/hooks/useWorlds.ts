@@ -10,8 +10,6 @@ export const useWorlds = () => {
   const [isLoaded, setIsLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const clearError = useCallback(() => setError(null), []);
-
   const fetchWorlds = useCallback(async () => {
     const res = await invokeSafe<WorldInfo[]>("list_worlds");
     if (res !== null) setWorlds(res);
@@ -22,59 +20,25 @@ export const useWorlds = () => {
     fetchWorlds();
   }, [fetchWorlds]);
 
-  const createWorld = useCallback(
-    async (name: string) => {
-      try {
-        await invokeOrThrow<WorldInfo>("create_world", { name });
-        beginWorldTransition(t("settings.worlds.switching"));
-      } catch (err) {
-        setError(err instanceof Error ? err.message : String(err));
-      }
-    },
-    [t],
-  );
-
-  const switchWorld = useCallback(
-    async (id: string) => {
-      try {
-        await invokeOrThrow<WorldInfo>("switch_world", { id });
-        beginWorldTransition(t("settings.worlds.switching"));
-      } catch (err) {
-        setError(err instanceof Error ? err.message : String(err));
-      }
-    },
-    [t],
-  );
-
-  const renameWorld = useCallback(
-    async (id: string, name: string) => {
-      try {
-        await invokeOrThrow<WorldInfo>("rename_world", { id, name });
-        await fetchWorlds();
-      } catch (err) {
-        setError(err instanceof Error ? err.message : String(err));
-      }
-    },
-    [fetchWorlds],
-  );
-
-  const deleteWorld = useCallback(async (id: string) => {
+  // Esegue il comando e poi `after`; un errore viene mostrato inline.
+  const run = async (cmd: string, args: Record<string, unknown>, after: () => unknown) => {
     try {
-      await invokeOrThrow<WorldInfo[]>("delete_world", { id });
-      await fetchWorlds();
+      await invokeOrThrow(cmd, args);
+      await after();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError((err as Error).message);
     }
-  }, [fetchWorlds]);
+  };
+  const transition = () => beginWorldTransition(t("settings.worlds.switching"));
 
   return {
     worlds,
     isLoaded,
     error,
-    clearError,
-    createWorld,
-    switchWorld,
-    renameWorld,
-    deleteWorld,
+    clearError: () => setError(null),
+    createWorld: (name: string) => run("create_world", { name }, transition),
+    switchWorld: (id: string) => run("switch_world", { id }, transition),
+    renameWorld: (id: string, name: string) => run("rename_world", { id, name }, fetchWorlds),
+    deleteWorld: (id: string) => run("delete_world", { id }, fetchWorlds),
   };
 };

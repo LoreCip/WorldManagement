@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { invokeSafe, invokeOrThrow } from "../lib/ipc";
+import { invokeSafe, invokeOk } from "../lib/ipc";
 import { useLocalization } from "../context/LocalizationContext";
 import { useConfirm } from "../components/common/ConfirmDialog";
 import {
@@ -105,11 +105,7 @@ export function useTimeline() {
       if (!id) return;
       if (!(await confirm(t("timeline.hook.deleteEventConfirm")))) return;
 
-      try {
-        await invokeOrThrow<void>("delete_timeline_event", { id });
-      } catch {
-        return;
-      }
+      if (!(await invokeOk("delete_timeline_event", { id }))) return;
 
       setCurrentEvent(emptyEvent());
       setIsEditing(false);
@@ -139,11 +135,7 @@ export function useTimeline() {
     async (id: string) => {
       if (!(await confirm(t("timeline.hook.deleteCategoryConfirm")))) return;
 
-      try {
-        await invokeOrThrow<void>("delete_timeline_category", { id });
-      } catch {
-        return;
-      }
+      if (!(await invokeOk("delete_timeline_category", { id }))) return;
       await loadCategories();
       await loadEvents();
     },
@@ -164,11 +156,7 @@ export function useTimeline() {
 
   const deleteSavedView = useCallback(
     async (id: string) => {
-      try {
-        await invokeOrThrow<void>("delete_timeline_view", { id });
-      } catch {
-        return;
-      }
+      if (!(await invokeOk("delete_timeline_view", { id }))) return;
       await loadSavedViews();
     },
     [loadSavedViews],
@@ -203,13 +191,9 @@ export function useTimeline() {
   }, [events, activeCategoryIds, searchQuery]);
 
   const setCampaignToday = useCallback(async (timeValue: number | null) => {
-    try {
-      await invokeOrThrow<void>("save_campaign_settings", {
+    if (!(await invokeOk("save_campaign_settings", {
         currentDateValue: timeValue,
-      });
-    } catch {
-      return;
-    }
+      }))) return;
     setCampaignSettings({ current_date_value: timeValue });
   }, []);
 
@@ -226,11 +210,7 @@ export function useTimeline() {
     async (id: string) => {
       if (!(await confirm(t("timeline.hook.deleteEraConfirm")))) return;
 
-      try {
-        await invokeOrThrow<void>("delete_timeline_era", { id });
-      } catch {
-        return;
-      }
+      if (!(await invokeOk("delete_timeline_era", { id }))) return;
       await loadEras();
     },
     [loadEras, t, confirm],

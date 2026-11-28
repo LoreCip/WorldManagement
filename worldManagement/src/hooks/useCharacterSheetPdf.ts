@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PDFDocument } from "pdf-lib";
 import { save } from "@tauri-apps/plugin-dialog";
-import { invokeSafe } from "../lib/ipc";
+import { invokeSafe, invokeOk } from "../lib/ipc";
 import { useLocalization } from "../context/LocalizationContext";
 import { useToast } from "../components/common/Toast";
 import { CharacterSheet, SheetVariant } from "../types/character";
@@ -216,14 +216,14 @@ export function useCharacterSheetPdf({
     });
     if (!savePath) return;
 
-    const result = await invokeSafe("export_character_pdf", {
+    const exported = await invokeOk("export_character_pdf", {
       sheetId: selectedSheet.id,
       variant: activeVariant,
       templateFilename: pdfTemplateFilename,
       outputPath: savePath,
     });
 
-    if (result === null) {
+    if (!exported) {
       showToast(t("characters.pdf.exportError"), "error");
       return;
     }

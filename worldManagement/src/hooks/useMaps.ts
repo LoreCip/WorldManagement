@@ -1,26 +1,25 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { invokeSafe, invokeOrThrow } from "../lib/ipc";
+import { invokeSafe, invokeOk } from "../lib/ipc";
 import { useLocalization } from "../context/LocalizationContext";
 import { useConfirm } from "../components/common/ConfirmDialog";
+import { useToast } from "../components/common/Toast";
 import { MapItem, MapWithPortals } from "../types/map";
 import { getTopLevelMap } from "../utils/mapHierarchy";
 
 export const useMaps = () => {
   const { t } = useLocalization();
   const confirm = useConfirm();
+  const showToast = useToast();
   const [maps, setMaps] = useState<MapItem[]>([]);
   const [currentMapData, setCurrentMapData] = useState<MapWithPortals | null>(null);
   const [history, setHistory] = useState<string[]>([]);
   const [isTransitioning, setIsTransitioning] = useState<boolean>(false);
   const [isAddingPortal, setIsAddingPortal] = useState<boolean>(false);
   const [selectedTargetMapId, setSelectedTargetMapId] = useState<string>("");
-  const [error, setError] = useState<string | null>(null);
   const transitionTimeouts = useRef<number[]>([]);
   const hasLoadedInitialMap = useRef(false);
   const currentMapDataRef = useRef<MapWithPortals | null>(null);
   currentMapDataRef.current = currentMapData;
-
-  const clearError = useCallback(() => setError(null), []);
 
   const clearPendingTransitions = useCallback(() => {
     transitionTimeouts.current.forEach((id) => clearTimeout(id));
@@ -36,7 +35,7 @@ export const useMaps = () => {
   const loadMapDetails = useCallback(async (mapId: string) => {
     const res = await invokeSafe<MapWithPortals>("get_map_details", { id: mapId });
     if (res === null) {
-      setError("Impossibile caricare i dettagli della mappa.");
+      showToast(t("maps.hook.loadDetailsError"), "error");
       // La mappa richiesta non esiste più lato backend (es. una voce di
       // sidebar rimasta visibile da uno stato non ancora riallineato):
       // la togliamo localmente così non resta più cliccabile/in cronologia.
@@ -45,12 +44,12 @@ export const useMaps = () => {
       return;
     }
     setCurrentMapData(res);
-  }, []);
+  }, [t, showToast]);
 
   const fetchMaps = useCallback(async () => {
     const res = await invokeSafe<MapItem[]>("get_all_maps");
     if (res === null) {
-      setError("Impossibile caricare l'elenco delle mappe.");
+      showToast(t("maps.hook.loadListError"), "error");
       return;
     }
     setMaps(res);
@@ -62,7 +61,7 @@ export const useMaps = () => {
         loadMapDetails(topMap.id);
       }
     }
-  }, [loadMapDetails]);
+  }, [loadMapDetails, t, showToast]);
 
   // Ricarica i dettagli della mappa attualmente aperta (titolo, immagine,
   // portali...): fetchMaps() da solo aggiorna solo l'elenco in sidebar, non
@@ -154,10 +153,10 @@ export const useMaps = () => {
         targetMapId: selectedTargetMapId,
         x,
         y,
-        label: label || "Portale",
+        label: label || t("maps.canvas.portalDefault"),
       });
       if (result === null) {
-        setError("Impossibile creare il portale.");
+        showToast(t("maps.hook.addPortalError"), "error");
         return;
       }
 
@@ -165,7 +164,7 @@ export const useMaps = () => {
       setIsAddingPortal(false);
       setSelectedTargetMapId("");
     },
-    [currentMapData, selectedTargetMapId, loadMapDetails],
+    [currentMapData, selectedTargetMapId, loadMapDetails, t, showToast],
   );
 
   const handleDeletePortal = useCallback(
@@ -175,16 +174,14 @@ export const useMaps = () => {
       const confirmed = await confirm(t("maps.hook.deletePortalConfirm"));
       if (!confirmed) return;
 
-      try {
-        await invokeOrThrow<void>("delete_portal", { id: portalId });
-      } catch {
-        setError("Impossibile eliminare il portale.");
+      if (!(await invokeOk("delete_portal", { id: portalId }))) {
+        showToast(t("maps.hook.deletePortalError"), "error");
         return;
       }
 
       await loadMapDetails(currentMapData.map.id);
     },
-    [currentMapData, loadMapDetails, confirm, t],
+    [currentMapData, loadMapDetails, confirm, t, showToast],
   );
 
   const handleDeleteMap = useCallback(
@@ -195,10 +192,8 @@ export const useMaps = () => {
       const wasCurrentMap = currentMapDataRef.current?.map.id === mapId;
       const parentMapId = wasCurrentMap ? currentMapDataRef.current?.map.parent_map_id : null;
 
-      try {
-        await invokeOrThrow<void>("delete_map", { id: mapId });
-      } catch {
-        setError("Impossibile eliminare la mappa.");
+      if (!(await invokeOk("delete_map", { id: mapId }))) {
+        showToast(t("maps.hook.deleteMapError"), "error");
         return;
       }
 
@@ -229,7 +224,7 @@ export const useMaps = () => {
         }
       }
     },
-    [confirm, t, loadMapDetails, clearPendingTransitions],
+    [confirm, t, loadMapDetails, clearPendingTransitions, showToast],
   );
 
   useEffect(() => {
@@ -243,8 +238,6 @@ export const useMaps = () => {
     isTransitioning,
     isAddingPortal,
     selectedTargetMapId,
-    error,
-    clearError,
     setIsAddingPortal,
     setSelectedTargetMapId,
     loadMapDetails,
