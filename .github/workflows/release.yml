@@ -41,6 +41,17 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget libssl-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libfuse2
 
+      # La versione dell'app viene da package.json: il tag deve coincidere,
+      # altrimenti latest.json annuncerebbe una versione sbagliata.
+      - name: Check tag matches app version
+        shell: bash
+        run: |
+          app_version=$(node -p "require('./worldManagement/package.json').version")
+          if [ "v$app_version" != "${{ github.ref_name }}" ]; then
+            echo "Il tag ${{ github.ref_name }} non corrisponde alla versione v$app_version in package.json"
+            exit 1
+          fi
+
       - name: Install frontend dependencies
         working-directory: worldManagement
         run: pnpm install

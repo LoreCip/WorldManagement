@@ -27,9 +27,10 @@ export const UpdateNotification: React.FC = () => {
         const { check } = await import("@tauri-apps/plugin-updater");
         const result = await check();
         if (result) setUpdate(result);
-      } catch {
-        // Non in ambiente Tauri (es. dev browser) o rete non disponibile:
-        // fallisce silenziosamente, l'update check non è critico.
+      } catch (err) {
+        // Non critico (rete assente, dev nel browser, release senza latest.json):
+        // niente banner, ma l'errore resta visibile in console.
+        console.warn("Controllo aggiornamenti fallito:", err);
       }
     })();
   }, []);
