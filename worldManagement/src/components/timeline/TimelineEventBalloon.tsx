@@ -1,6 +1,6 @@
 import React, { useEffect } from "react";
 import { X, ScrollText, Map as MapIcon } from "lucide-react";
-import { TimelineEvent, TimePrecision, TimelineCategory } from "../../types/timeline";
+import { TimelineEvent, TimePrecision, TimelineCategory, TimeInput } from "../../types/timeline";
 import { timeInputToValue, valueToTimeInput } from "../../utils/timeConversion";
 import { colors, fonts, radii, Z_INDEX } from "../theme/theme";
 import { SelectedAnchor } from "./TimelineCanvas";
@@ -50,13 +50,6 @@ export const TimelineEventBalloon: React.FC<TimelineEventBalloonProps> = ({
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const updateTime = (
-    patch: Partial<{ year: number; month: number | null; day: number | null }>,
-  ) => {
-    const next = { ...timeInput, ...patch };
-    onChange({ ...event, time_value: timeInputToValue(next) });
-  };
-
   const setPrecision = (precision: TimePrecision) => {
     onChange({
       ...event,
@@ -76,11 +69,49 @@ export const TimelineEventBalloon: React.FC<TimelineEventBalloonProps> = ({
     onChange({ ...event, end_time_value: hasDuration ? null : timeInputToValue(timeInput) });
   };
 
-  const updateEndTime = (
-    patch: Partial<{ year: number; month: number | null; day: number | null }>,
+  // Input anno/mese/giorno (in base alla precisione) per data di inizio o di fine.
+  const renderDateInputs = (
+    input: TimeInput,
+    field: "time_value" | "end_time_value",
+    placeholders: [string, string, string],
+    style?: React.CSSProperties,
   ) => {
-    const next = { ...endTimeInput, ...patch };
-    onChange({ ...event, end_time_value: timeInputToValue(next) });
+    const update = (patch: Partial<TimeInput>) =>
+      onChange({ ...event, [field]: timeInputToValue({ ...input, ...patch }) });
+    const fieldStyle = { ...inputStyle, flex: 1, minWidth: 0 };
+    return (
+      <div style={{ display: "flex", gap: "0.4rem", ...style }}>
+        <input
+          type="number"
+          value={input.year}
+          onChange={(e) => update({ year: parseInt(e.target.value || "0", 10) })}
+          placeholder={placeholders[0]}
+          style={fieldStyle}
+        />
+        {event.precision !== "year" && (
+          <input
+            type="number"
+            min={1}
+            max={12}
+            value={input.month ?? 1}
+            onChange={(e) => update({ month: clampInt(e.target.value, 1, 12) })}
+            placeholder={placeholders[1]}
+            style={fieldStyle}
+          />
+        )}
+        {event.precision === "day" && (
+          <input
+            type="number"
+            min={1}
+            max={30}
+            value={input.day ?? 1}
+            onChange={(e) => update({ day: clampInt(e.target.value, 1, 30) })}
+            placeholder={placeholders[2]}
+            style={fieldStyle}
+          />
+        )}
+      </div>
+    );
   };
 
   const linkedArticle = articles.find((a) => a.id === event.article_id);
@@ -211,37 +242,11 @@ export const TimelineEventBalloon: React.FC<TimelineEventBalloonProps> = ({
         )}
 
         {isEditing ? (
-          <div style={{ display: "flex", gap: "0.4rem" }}>
-            <input
-              type="number"
-              value={timeInput.year}
-              onChange={(e) => updateTime({ year: parseInt(e.target.value || "0", 10) })}
-              placeholder={t("timeline.balloon.year")}
-              style={{ ...inputStyle, flex: 1, minWidth: 0 }}
-            />
-            {event.precision !== "year" && (
-              <input
-                type="number"
-                min={1}
-                max={12}
-                value={timeInput.month ?? 1}
-                onChange={(e) => updateTime({ month: clampInt(e.target.value, 1, 12) })}
-                placeholder={t("timeline.balloon.month")}
-                style={{ ...inputStyle, flex: 1, minWidth: 0 }}
-              />
-            )}
-            {event.precision === "day" && (
-              <input
-                type="number"
-                min={1}
-                max={30}
-                value={timeInput.day ?? 1}
-                onChange={(e) => updateTime({ day: clampInt(e.target.value, 1, 30) })}
-                placeholder={t("timeline.balloon.day")}
-                style={{ ...inputStyle, flex: 1, minWidth: 0 }}
-              />
-            )}
-          </div>
+          renderDateInputs(timeInput, "time_value", [
+            t("timeline.balloon.year"),
+            t("timeline.balloon.month"),
+            t("timeline.balloon.day"),
+          ])
         ) : (
           <div style={{ color: colors.gold, fontFamily: fonts.display, fontSize: "0.92rem" }}>
             {formatDisplayTime(event, t)}
@@ -273,39 +278,18 @@ export const TimelineEventBalloon: React.FC<TimelineEventBalloonProps> = ({
           </div>
         ) : null}
 
-        {isEditing && hasDuration && (
-          <div style={{ display: "flex", gap: "0.4rem", marginTop: "0.4rem" }}>
-            <input
-              type="number"
-              value={endTimeInput.year}
-              onChange={(e) => updateEndTime({ year: parseInt(e.target.value || "0", 10) })}
-              placeholder={t("timeline.balloon.endYearPlaceholder")}
-              style={{ ...inputStyle, flex: 1, minWidth: 0 }}
-            />
-            {event.precision !== "year" && (
-              <input
-                type="number"
-                min={1}
-                max={12}
-                value={endTimeInput.month ?? 1}
-                onChange={(e) => updateEndTime({ month: clampInt(e.target.value, 1, 12) })}
-                placeholder={t("timeline.balloon.endMonthPlaceholder")}
-                style={{ ...inputStyle, flex: 1, minWidth: 0 }}
-              />
-            )}
-            {event.precision === "day" && (
-              <input
-                type="number"
-                min={1}
-                max={30}
-                value={endTimeInput.day ?? 1}
-                onChange={(e) => updateEndTime({ day: clampInt(e.target.value, 1, 30) })}
-                placeholder={t("timeline.balloon.endDayPlaceholder")}
-                style={{ ...inputStyle, flex: 1, minWidth: 0 }}
-              />
-            )}
-          </div>
-        )}
+        {isEditing &&
+          hasDuration &&
+          renderDateInputs(
+            endTimeInput,
+            "end_time_value",
+            [
+              t("timeline.balloon.endYearPlaceholder"),
+              t("timeline.balloon.endMonthPlaceholder"),
+              t("timeline.balloon.endDayPlaceholder"),
+            ],
+            { marginTop: "0.4rem" },
+          )}
       </div>
 
       {/* Categoria */}

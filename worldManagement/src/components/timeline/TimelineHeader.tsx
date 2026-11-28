@@ -52,9 +52,11 @@ export const TimelineHeader: React.FC<TimelineHeaderProps> = ({
 }) => {
   const { t } = useLocalization();
 
-  const [showFilters, setShowFilters] = useState(false);
-  const [showViews, setShowViews] = useState(false);
-  const [showTodayPicker, setShowTodayPicker] = useState(false);
+  // Un solo popover aperto alla volta (Popover chiude da solo al mousedown esterno).
+  const [open, setOpen] = useState<"filters" | "views" | "today" | null>(null);
+  const toggle = (which: "filters" | "views" | "today") =>
+    setOpen((o) => (o === which ? null : which));
+  const close = () => setOpen(null);
   const [todayInput, setTodayInput] = useState<{ year: number; month: number; day: number }>({
     year: 0,
     month: 1,
@@ -76,15 +78,13 @@ export const TimelineHeader: React.FC<TimelineHeaderProps> = ({
     if (!newViewName.trim()) return;
     onSaveCurrentView(newViewName.trim());
     setNewViewName("");
-    setShowViews(false);
+    close();
   };
 
   const openTodayPicker = () => {
     const base = todayValue != null ? valueToTimeInput(todayValue) : { year: 0, month: 1, day: 1 };
     setTodayInput({ year: base.year, month: base.month ?? 1, day: base.day ?? 1 });
-    setShowTodayPicker((s) => !s);
-    setShowFilters(false);
-    setShowViews(false);
+    toggle("today");
   };
 
   return (
@@ -122,16 +122,12 @@ export const TimelineHeader: React.FC<TimelineHeaderProps> = ({
         <ToolbarButton onClick={onFitAll}>{t("timeline.header.autoFit")}</ToolbarButton>
 
         <Popover
-          isOpen={showFilters}
-          onClose={() => setShowFilters(false)}
+          isOpen={open === "filters"}
+          onClose={close}
           trigger={
             <ToolbarButton
               active={!!activeCategoryIds}
-              onClick={() => {
-                setShowFilters((s) => !s);
-                setShowViews(false);
-                setShowTodayPicker(false);
-              }}
+              onClick={() => toggle("filters")}
             >
               {t("timeline.header.filters")}
               {activeCategoryIds ? ` (${activeCategoryIds.size})` : ""}
@@ -173,7 +169,7 @@ export const TimelineHeader: React.FC<TimelineHeaderProps> = ({
             <ToolbarButton
               onClick={() => {
                 onOpenCategoryManager();
-                setShowFilters(false);
+                close();
               }}
             >
               {t("timeline.header.manage")}
@@ -184,8 +180,8 @@ export const TimelineHeader: React.FC<TimelineHeaderProps> = ({
         <ToolbarButton onClick={onOpenEraManager}>{t("timeline.header.eras")}</ToolbarButton>
 
         <Popover
-          isOpen={showTodayPicker}
-          onClose={() => setShowTodayPicker(false)}
+          isOpen={open === "today"}
+          onClose={close}
           trigger={
             <ToolbarButton active={todayValue != null} onClick={openTodayPicker}>
               {t("timeline.header.today")}
@@ -229,7 +225,7 @@ export const TimelineHeader: React.FC<TimelineHeaderProps> = ({
             <ToolbarButton
               onClick={() => {
                 onSetToday(null);
-                setShowTodayPicker(false);
+                close();
               }}
             >
               {t("common.delete")}
@@ -237,7 +233,7 @@ export const TimelineHeader: React.FC<TimelineHeaderProps> = ({
             <ToolbarButton
               onClick={() => {
                 onSetToday(timeInputToValue(todayInput));
-                setShowTodayPicker(false);
+                close();
               }}
             >
               {t("common.save")}
@@ -246,16 +242,10 @@ export const TimelineHeader: React.FC<TimelineHeaderProps> = ({
         </Popover>
 
         <Popover
-          isOpen={showViews}
-          onClose={() => setShowViews(false)}
+          isOpen={open === "views"}
+          onClose={close}
           trigger={
-            <ToolbarButton
-              onClick={() => {
-                setShowViews((s) => !s);
-                setShowFilters(false);
-                setShowTodayPicker(false);
-              }}
-            >
+            <ToolbarButton onClick={() => toggle("views")}>
               {t("timeline.header.savedViews")}
             </ToolbarButton>
           }
@@ -265,7 +255,7 @@ export const TimelineHeader: React.FC<TimelineHeaderProps> = ({
               <button
                 onClick={() => {
                   onApplySavedView(view);
-                  setShowViews(false);
+                  close();
                 }}
                 style={{
                   flex: 1,

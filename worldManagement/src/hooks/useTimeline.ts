@@ -39,26 +39,30 @@ export function useTimeline() {
   const [isEditing, setIsEditing] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  const loadEvents = useCallback(async () => {
-    const res = await invokeSafe<TimelineEventListItem[]>("get_all_timeline_events");
-    setEvents(res ?? []);
-  }, []);
-
-  const loadCategories = useCallback(async () => {
-    const res = await invokeSafe<TimelineCategory[]>("get_timeline_categories");
-    setCategories(res ?? []);
-  }, []);
-
-  const loadSavedViews = useCallback(async () => {
-    const res = await invokeSafe<TimelineSavedView[]>("get_timeline_views");
-    setSavedViews(res ?? []);
+  // Ricaricatori delle liste ([] se la chiamata fallisce). I setter sono
+  // stabili, quindi bastano una volta sola.
+  const { loadEvents, loadCategories, loadSavedViews, loadEras } = useMemo(() => {
+    const load =
+      <T>(cmd: string, set: (v: T[]) => void) =>
+      async () =>
+        set((await invokeSafe<T[]>(cmd)) ?? []);
+    return {
+      loadEvents: load<TimelineEventListItem>("get_all_timeline_events", setEvents),
+      loadCategories: load<TimelineCategory>("get_timeline_categories", setCategories),
+      loadSavedViews: load<TimelineSavedView>("get_timeline_views", setSavedViews),
+      loadEras: load<TimelineEra>("get_timeline_eras", setEras),
+    };
   }, []);
 
   useEffect(() => {
     loadEvents();
     loadCategories();
     loadSavedViews();
-  }, [loadEvents, loadCategories, loadSavedViews]);
+    loadEras();
+    invokeSafe<CampaignSettings>("get_campaign_settings").then((res) => {
+      if (res) setCampaignSettings(res);
+    });
+  }, [loadEvents, loadCategories, loadSavedViews, loadEras]);
 
   const toggleCategoryFilter = useCallback((categoryId: string) => {
     setActiveCategoryIds((prev) => {
@@ -94,7 +98,6 @@ export function useTimeline() {
     const savedId = await invokeSafe<string>("save_timeline_event", { event: currentEvent });
     if (savedId === null) return;
 
-    setCurrentEvent((prev) => ({ ...prev, id: savedId }));
     setIsEditing(false);
     setIsModalOpen(false);
     await loadEvents();
@@ -162,24 +165,7 @@ export function useTimeline() {
     [loadSavedViews],
   );
 
-  // --- Ere / campagna ---
-  const loadCampaignSettings = useCallback(async () => {
-    const res = await invokeSafe<CampaignSettings>("get_campaign_settings");
-    if (res) setCampaignSettings(res);
-  }, []);
-
-  const loadEras = useCallback(async () => {
-    const res = await invokeSafe<TimelineEra[]>("get_timeline_eras");
-    setEras(res ?? []);
-  }, []);
-
-  useEffect(() => {
-    loadCampaignSettings();
-    loadEras();
-  }, [loadCampaignSettings, loadEras]);
-
-  // Combina filtro categoria + ricerca testuale. Prima ricalcolato inline
-  // ad ogni render senza memoizzazione.
+  // Combina filtro categoria + ricerca testuale.
   const visibleEvents = useMemo(() => {
     return events
       .filter((e) => !activeCategoryIds || (e.category_id && activeCategoryIds.has(e.category_id)))
@@ -190,10 +176,9 @@ export function useTimeline() {
       });
   }, [events, activeCategoryIds, searchQuery]);
 
+  // --- Ere / campagna ---
   const setCampaignToday = useCallback(async (timeValue: number | null) => {
-    if (!(await invokeOk("save_campaign_settings", {
-        currentDateValue: timeValue,
-      }))) return;
+    if (!(await invokeOk("save_campaign_settings", { currentDateValue: timeValue }))) return;
     setCampaignSettings({ current_date_value: timeValue });
   }, []);
 
@@ -217,7 +202,6 @@ export function useTimeline() {
   );
 
   return {
-    events,
     visibleEvents,
     categories,
     activeCategoryIds,
