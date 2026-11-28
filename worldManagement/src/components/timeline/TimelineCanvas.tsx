@@ -1,17 +1,10 @@
-import React, {
-  forwardRef,
-  useImperativeHandle,
-  useRef,
-  useState,
-  useCallback,
-  useMemo,
-  useEffect,
-} from "react";
+import React, { useRef, useState, useCallback, useMemo } from "react";
 import { TimelineEventListItem, TimelineEra } from "../../types/timeline";
 import { computeNiceTicks, formatTimeValue, formatDuration } from "../../utils/timeConversion";
 import { colors, fonts, radii } from "../theme/theme";
 import { useLocalization } from "../../context/LocalizationContext";
-import { BALLOON_WIDTH, BALLOON_MAX_HEIGHT, SCREEN_MARGIN } from "./balloonLayout";
+import { SCREEN_MARGIN, SelectedAnchor, placeBalloon } from "./balloonLayout";
+import { TimelineViewport, clampZoom } from "./viewport";
 
 interface TimelineCanvasProps {
   events: TimelineEventListItem[];
@@ -19,47 +12,17 @@ interface TimelineCanvasProps {
   todayValue?: number | null;
   selectedId?: string | null;
   onSelectEvent: (id: string) => void;
-  onCreateEvent: (timeValue: number, screenX?: number, screenY?: number) => void;
-  onViewportChange?: (viewport: Viewport) => void;
-  onSelectedAnchorChange?: (anchor: SelectedAnchor | null) => void;
+  /** x/y del click, in coordinate locali al canvas. */
+  onCreateEvent: (timeValue: number, x: number, y: number) => void;
+  viewport: TimelineViewport;
+  onViewportChange: (viewport: TimelineViewport) => void;
+  width: number;
+  height: number;
+  /** Dove aprire il balloon di un evento nuovo (non ancora sulla timeline). */
+  newEventPoint?: { x: number; y: number } | null;
+  /** Disegna il balloon nella posizione calcolata; il canvas lo mette sopra di se. */
+  renderBalloon?: (anchor: SelectedAnchor) => React.ReactNode;
 }
-
-export interface Viewport {
-  centerValue: number;
-  pixelsPerDay: number;
-  minValue: number;
-  maxValue: number;
-}
-
-export interface TimelineCanvasHandle {
-  fitAll: () => void;
-  zoomIn: () => void;
-  zoomOut: () => void;
-  jumpTo: (value: number) => void;
-  panBy: (deltaValue: number) => void;
-  applyView: (centerValue: number, pixelsPerDay: number) => void;
-  // Calcola la posizione (e il lato sopra/sotto) del balloon a partire da un
-  // punto qualsiasi in coordinate di PAGINA, riusando lo stesso clamping
-  // applicato ai marker selezionati. Utile per il balloon di un evento
-  // appena creato, che non ha ancora un marker disegnato sulla timeline.
-  getAnchorForPoint: (
-    pageX: number,
-    pageY: number,
-    preferredSide?: "above" | "below",
-  ) => SelectedAnchor;
-  // Centro del canvas in coordinate di PAGINA — usato quando non abbiamo
-  // un punto di click (es. bottone "+ Nuovo evento" nell'header).
-  getCenterPoint: () => { x: number; y: number };
-}
-
-export interface SelectedAnchor {
-  x: number; // coordinate di PAGINA (viewport), non più locali al canvas
-  y: number;
-  side: "above" | "below";
-}
-
-const MIN_PIXELS_PER_DAY = 0.00002;
-const MAX_PIXELS_PER_DAY = 40;
 
 const CLUSTER_THRESHOLD_PX = 26;
 const MAX_POINT_LANES = 5;
@@ -142,306 +105,182 @@ const TextChip: React.FC<{
   );
 };
 
-export const TimelineCanvas = forwardRef<TimelineCanvasHandle, TimelineCanvasProps>(
-  (
-    {
-      events,
-      eras,
-      todayValue,
-      selectedId,
-      onSelectEvent,
-      onCreateEvent,
-      onViewportChange,
-      onSelectedAnchorChange,
-    },
-    ref,
-  ) => {
-    const { t } = useLocalization();
+export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
+  events,
+  eras,
+  todayValue,
+  selectedId,
+  onSelectEvent,
+  onCreateEvent,
+  viewport,
+  onViewportChange,
+  width,
+  height,
+  newEventPoint,
+  renderBalloon,
+}) => {
+  const { t } = useLocalization();
 
-    const containerRef = useRef<HTMLDivElement>(null);
-    const [width, setWidth] = useState(800);
-    const [height, setHeight] = useState(500);
-    const [centerValue, setCenterValue] = useState(0);
-    const [pixelsPerDay, setPixelsPerDay] = useState(2);
-    const [hoveredId, setHoveredId] = useState<string | null>(null);
-    const [isPanning, setIsPanning] = useState(false);
-    const [openOverflow, setOpenOverflow] = useState<Cluster | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const { center: centerValue, pixelsPerDay } = viewport;
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [isPanning, setIsPanning] = useState(false);
+  const [openOverflow, setOpenOverflow] = useState<Cluster | null>(null);
 
-    const dragStartX = useRef(0);
-    const dragStartCenter = useRef(0);
-    const didDrag = useRef(false);
-    const hasFramedOnce = useRef(false);
+  const dragStartX = useRef(0);
+  const dragStartCenter = useRef(0);
+  const didDrag = useRef(false);
 
-    useEffect(() => {
-      const el = containerRef.current;
-      if (!el) return;
-      const observer = new ResizeObserver((entries) => {
-        for (const entry of entries) {
-          setWidth(entry.contentRect.width);
-          setHeight(entry.contentRect.height);
-        }
-      });
-      observer.observe(el);
-      return () => observer.disconnect();
-    }, []);
+  const valueToX = useCallback(
+    (value: number) => width / 2 + (value - centerValue) * pixelsPerDay,
+    [width, centerValue, pixelsPerDay],
+  );
+  const xToValue = useCallback(
+    (x: number) => centerValue + (x - width / 2) / pixelsPerDay,
+    [width, centerValue, pixelsPerDay],
+  );
 
-    const computeAnchor = useCallback(
-      (pageX: number, pageY: number, preferredSide: "above" | "below"): SelectedAnchor => {
-        const rect = containerRef.current?.getBoundingClientRect();
-        if (!rect) return { x: pageX, y: pageY, side: preferredSide };
+  const minValue = xToValue(0);
+  const maxValue = xToValue(width);
 
-        const safeTop = rect.top + SCREEN_MARGIN;
-        const safeBottom = rect.bottom - SCREEN_MARGIN;
+  const ticks = useMemo(
+    () => computeNiceTicks(minValue, maxValue, width),
+    [minValue, maxValue, width],
+  );
 
-        const spaceAbove = pageY - safeTop;
-        const spaceBelow = safeBottom - pageY;
+  const tickStep = ticks.length >= 2 ? ticks[1].value - ticks[0].value : Infinity;
+  const isDayResolution = tickStep <= 1;
 
-        let side: "above" | "below" = preferredSide;
-        if (side === "above" && spaceAbove < BALLOON_MAX_HEIGHT && spaceBelow > spaceAbove) {
-          side = "below";
-        } else if (side === "below" && spaceBelow < BALLOON_MAX_HEIGHT && spaceAbove > spaceBelow) {
-          side = "above";
-        }
+  const axisY = Math.max(120, height / 2);
 
-        const clampedX = clamp(
-          pageX,
-          BALLOON_WIDTH / 2 + SCREEN_MARGIN,
-          window.innerWidth - BALLOON_WIDTH / 2 - SCREEN_MARGIN,
-        );
+  const pointEvents = useMemo(() => events.filter((e) => !e.end_time_value), [events]);
+  const barEvents = useMemo(() => events.filter((e) => !!e.end_time_value), [events]);
 
-        const clampedY =
-          side === "above"
-            ? clamp(pageY, safeTop + BALLOON_MAX_HEIGHT, safeBottom)
-            : clamp(pageY, safeTop, safeBottom - BALLOON_MAX_HEIGHT);
-
-        return { x: clampedX, y: clampedY, side };
-      },
-      [],
-    );
-
-    const fitToRange = useCallback(
-      (min: number, max: number) => {
-        const span = Math.max(1, max - min) * 1.3;
-        setCenterValue((min + max) / 2);
-        setPixelsPerDay(clamp(width / span, MIN_PIXELS_PER_DAY, MAX_PIXELS_PER_DAY));
-      },
-      [width],
-    );
-
-    const fitAll = useCallback(() => {
-      if (events.length === 0) return;
-      const values = events.flatMap((e) => [e.time_value, e.end_time_value ?? e.time_value]);
-      fitToRange(Math.min(...values), Math.max(...values));
-    }, [events, fitToRange]);
-
-    useEffect(() => {
-      if (!hasFramedOnce.current && events.length > 0 && width > 0) {
-        fitAll();
-        hasFramedOnce.current = true;
+  const clusters = useMemo<Cluster[]>(() => {
+    const sorted = [...pointEvents].sort((a, b) => a.time_value - b.time_value);
+    const groups: TimelineEventListItem[][] = [];
+    for (const ev of sorted) {
+      const last = groups[groups.length - 1];
+      if (
+        last &&
+        valueToX(ev.time_value) - valueToX(last[last.length - 1].time_value) < CLUSTER_THRESHOLD_PX
+      ) {
+        last.push(ev);
+      } else {
+        groups.push([ev]);
       }
-    }, [events, width, fitAll]);
-
-    useImperativeHandle(ref, () => ({
-      fitAll,
-      zoomIn: () => setPixelsPerDay((p) => clamp(p * 1.4, MIN_PIXELS_PER_DAY, MAX_PIXELS_PER_DAY)),
-      zoomOut: () => setPixelsPerDay((p) => clamp(p / 1.4, MIN_PIXELS_PER_DAY, MAX_PIXELS_PER_DAY)),
-      jumpTo: (value: number) => setCenterValue(value),
-      panBy: (deltaValue: number) => setCenterValue((c) => c + deltaValue),
-      applyView: (c: number, p: number) => {
-        setCenterValue(c);
-        setPixelsPerDay(clamp(p, MIN_PIXELS_PER_DAY, MAX_PIXELS_PER_DAY));
-      },
-      getAnchorForPoint: (
-        pageX: number,
-        pageY: number,
-        preferredSide: "above" | "below" = "below",
-      ) => computeAnchor(pageX, pageY, preferredSide),
-      getCenterPoint: () => {
-        const rect = containerRef.current?.getBoundingClientRect();
-        if (!rect) return { x: window.innerWidth / 2, y: window.innerHeight / 2 };
-        return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-      },
+    }
+    return groups.map((items) => ({
+      items,
+      x: items.reduce((sum, e) => sum + valueToX(e.time_value), 0) / items.length,
     }));
+  }, [pointEvents, valueToX]);
 
-    const valueToX = useCallback(
-      (value: number) => width / 2 + (value - centerValue) * pixelsPerDay,
-      [width, centerValue, pixelsPerDay],
-    );
-    const xToValue = useCallback(
-      (x: number) => centerValue + (x - width / 2) / pixelsPerDay,
-      [width, centerValue, pixelsPerDay],
-    );
+  const lanedBars = useMemo<LanedBar[]>(() => {
+    const sorted = [...barEvents].sort((a, b) => a.time_value - b.time_value);
+    const laneEndX: number[] = [];
+    const result: LanedBar[] = [];
 
-    const minValue = xToValue(0);
-    const maxValue = xToValue(width);
-
-    useEffect(() => {
-      onViewportChange?.({ centerValue, pixelsPerDay, minValue, maxValue });
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [centerValue, pixelsPerDay, width]);
-
-    const ticks = useMemo(
-      () => computeNiceTicks(minValue, maxValue, width),
-      [minValue, maxValue, width],
-    );
-
-    const tickStep = ticks.length >= 2 ? ticks[1].value - ticks[0].value : Infinity;
-    const isDayResolution = tickStep <= 1;
-
-    const axisY = Math.max(120, height / 2);
-
-    const pointEvents = useMemo(() => events.filter((e) => !e.end_time_value), [events]);
-    const barEvents = useMemo(() => events.filter((e) => !!e.end_time_value), [events]);
-
-    const clusters = useMemo<Cluster[]>(() => {
-      const sorted = [...pointEvents].sort((a, b) => a.time_value - b.time_value);
-      const groups: TimelineEventListItem[][] = [];
-      for (const ev of sorted) {
-        const last = groups[groups.length - 1];
-        if (
-          last &&
-          valueToX(ev.time_value) - valueToX(last[last.length - 1].time_value) <
-            CLUSTER_THRESHOLD_PX
-        ) {
-          last.push(ev);
-        } else {
-          groups.push([ev]);
-        }
+    for (const ev of sorted) {
+      const x1 = valueToX(ev.time_value);
+      const x2 = valueToX(ev.end_time_value!);
+      let lane = laneEndX.findIndex((endX) => endX + BAR_MIN_GAP_PX <= x1);
+      if (lane === -1) {
+        lane = laneEndX.length;
+        laneEndX.push(x2);
+      } else {
+        laneEndX[lane] = x2;
       }
-      return groups.map((items) => ({
-        items,
-        x: items.reduce((sum, e) => sum + valueToX(e.time_value), 0) / items.length,
-      }));
-    }, [pointEvents, valueToX]);
+      result.push({ event: ev, x1, x2, lane });
+    }
+    return result;
+  }, [barEvents, valueToX]);
 
-    const lanedBars = useMemo<LanedBar[]>(() => {
-      const sorted = [...barEvents].sort((a, b) => a.time_value - b.time_value);
-      const laneEndX: number[] = [];
-      const result: LanedBar[] = [];
+  // Posizione locale del marker selezionato (coordinate SVG), con un lato "preferito"
+  // in base al tipo di elemento — usato solo come punto di partenza.
+  const selectedLocalAnchor = useMemo<{
+    x: number;
+    y: number;
+    preferredSide: "above" | "below";
+  } | null>(() => {
+    if (!selectedId) return null;
 
-      for (const ev of sorted) {
-        const x1 = valueToX(ev.time_value);
-        const x2 = valueToX(ev.end_time_value!);
-        let lane = laneEndX.findIndex((endX) => endX + BAR_MIN_GAP_PX <= x1);
-        if (lane === -1) {
-          lane = laneEndX.length;
-          laneEndX.push(x2);
-        } else {
-          laneEndX[lane] = x2;
-        }
-        result.push({ event: ev, x1, x2, lane });
-      }
-      return result;
-    }, [barEvents, valueToX]);
+    const laned = lanedBars.find((b) => b.event.id === selectedId);
+    if (laned) {
+      const { barTop, labelX } = barGeometry(laned.x1, laned.x2, laned.lane, axisY, width);
+      if (labelX < -100 || labelX > width + 100) return null;
+      return { x: labelX, y: barTop, preferredSide: "above" };
+    }
 
-    // Posizione locale del marker selezionato (coordinate SVG), con un lato "preferito"
-    // in base al tipo di elemento — usato solo come punto di partenza.
-    const selectedLocalAnchor = useMemo<{
-      x: number;
-      y: number;
-      preferredSide: "above" | "below";
-    } | null>(() => {
-      if (!selectedId) return null;
-
-      const laned = lanedBars.find((b) => b.event.id === selectedId);
-      if (laned) {
-        const { barTop, labelX } = barGeometry(laned.x1, laned.x2, laned.lane, axisY, width);
-        if (labelX < -100 || labelX > width + 100) return null;
-        return { x: labelX, y: barTop, preferredSide: "above" };
-      }
-
-      for (const cluster of clusters) {
-        const idx = cluster.items.findIndex((e) => e.id === selectedId);
-        if (idx === -1) continue;
-        if (cluster.x < -100 || cluster.x > width + 100) return null;
-        // Stessa corsia in cui e disegnato il marker (o il "+N" se in overflow).
-        const lane = isDayResolution ? Math.min(idx, MAX_POINT_LANES) : 0;
-        return {
-          x: cluster.x,
-          y: axisY + POINT_LANE_BASE + lane * POINT_LANE_STEP,
-          preferredSide: "below",
-        };
-      }
-
-      return null;
-    }, [selectedId, clusters, lanedBars, axisY, width, isDayResolution]);
-
-    // Conversione in coordinate di PAGINA + controllo di collisione reale con i bordi
-    // della finestra: risolve sia il clipping da overflow:hidden dell'ancestor sia il
-    // caso in cui non c'è spazio a sufficienza nella direzione "preferita" dal tipo
-    // di marker (es. una barra vicino alla cima dello schermo, come nello screenshot).
-    const [layoutTick, setLayoutTick] = useState(0);
-    useEffect(() => {
-      const bump = () => setLayoutTick((t) => t + 1);
-      window.addEventListener("resize", bump);
-      window.addEventListener("scroll", bump, true);
-      return () => {
-        window.removeEventListener("resize", bump);
-        window.removeEventListener("scroll", bump, true);
+    for (const cluster of clusters) {
+      const idx = cluster.items.findIndex((e) => e.id === selectedId);
+      if (idx === -1) continue;
+      if (cluster.x < -100 || cluster.x > width + 100) return null;
+      // Stessa corsia in cui e disegnato il marker (o il "+N" se in overflow).
+      const lane = isDayResolution ? Math.min(idx, MAX_POINT_LANES) : 0;
+      return {
+        x: cluster.x,
+        y: axisY + POINT_LANE_BASE + lane * POINT_LANE_STEP,
+        preferredSide: "below",
       };
-    }, []);
+    }
 
-    useEffect(() => {
-      if (!selectedId) {
-        return;
-      }
+    return null;
+  }, [selectedId, clusters, lanedBars, axisY, width, isDayResolution]);
 
-      if (!selectedLocalAnchor || !containerRef.current) {
-        onSelectedAnchorChange?.(null);
-        return;
-      }
+  const balloonAnchor = selectedLocalAnchor
+    ? placeBalloon(
+        selectedLocalAnchor.x,
+        selectedLocalAnchor.y,
+        selectedLocalAnchor.preferredSide,
+        width,
+        height,
+      )
+    : !selectedId && newEventPoint
+      ? placeBalloon(newEventPoint.x, newEventPoint.y, "below", width, height)
+      : null;
 
-      const rect = containerRef.current.getBoundingClientRect();
-      const pageX = rect.left + selectedLocalAnchor.x;
-      const pageY = rect.top + selectedLocalAnchor.y;
+  const handleWheel = (e: React.WheelEvent) => {
+    e.preventDefault();
+    const zoomFactor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+    const rect = containerRef.current?.getBoundingClientRect();
+    const mouseX = e.clientX - (rect?.left ?? 0);
+    const valueAtMouse = xToValue(mouseX);
 
-      onSelectedAnchorChange?.(computeAnchor(pageX, pageY, selectedLocalAnchor.preferredSide));
-    }, [selectedId, selectedLocalAnchor, layoutTick, onSelectedAnchorChange, computeAnchor]);
+    const newPixelsPerDay = clampZoom(pixelsPerDay * zoomFactor);
+    onViewportChange({
+      center: valueAtMouse - (mouseX - width / 2) / newPixelsPerDay,
+      pixelsPerDay: newPixelsPerDay,
+    });
+  };
 
-    const handleWheel = (e: React.WheelEvent) => {
-      e.preventDefault();
-      const zoomFactor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
-      const rect = containerRef.current?.getBoundingClientRect();
-      const mouseX = e.clientX - (rect?.left ?? 0);
-      const valueAtMouse = xToValue(mouseX);
+  const handleMouseDown = (e: React.MouseEvent) => {
+    setIsPanning(true);
+    didDrag.current = false;
+    dragStartX.current = e.clientX;
+    dragStartCenter.current = centerValue;
+    setOpenOverflow(null);
+  };
 
-      const newPixelsPerDay = clamp(
-        pixelsPerDay * zoomFactor,
-        MIN_PIXELS_PER_DAY,
-        MAX_PIXELS_PER_DAY,
-      );
-      const newCenter = valueAtMouse - (mouseX - width / 2) / newPixelsPerDay;
+  const handleMouseMove = (e: React.MouseEvent) => {
+    if (!isPanning) return;
+    const deltaX = e.clientX - dragStartX.current;
+    if (Math.abs(deltaX) > 3) didDrag.current = true;
+    onViewportChange({ center: dragStartCenter.current - deltaX / pixelsPerDay, pixelsPerDay });
+  };
 
-      setPixelsPerDay(newPixelsPerDay);
-      setCenterValue(newCenter);
-    };
+  const endDrag = () => setIsPanning(false);
 
-    const handleMouseDown = (e: React.MouseEvent) => {
-      setIsPanning(true);
-      didDrag.current = false;
-      dragStartX.current = e.clientX;
-      dragStartCenter.current = centerValue;
-      setOpenOverflow(null);
-    };
+  const handleTrackClick = (e: React.MouseEvent) => {
+    if (didDrag.current) return;
+    const rect = containerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const x = e.clientX - rect.left;
+    onCreateEvent(xToValue(x), x, e.clientY - rect.top);
+  };
 
-    const handleMouseMove = (e: React.MouseEvent) => {
-      if (!isPanning) return;
-      const deltaX = e.clientX - dragStartX.current;
-      if (Math.abs(deltaX) > 3) didDrag.current = true;
-      setCenterValue(dragStartCenter.current - deltaX / pixelsPerDay);
-    };
-
-    const endDrag = () => setIsPanning(false);
-
-    const handleTrackClick = (e: React.MouseEvent) => {
-      if (didDrag.current) return;
-      const rect = containerRef.current?.getBoundingClientRect();
-      if (!rect) return;
-      const value = xToValue(e.clientX - rect.left);
-      onCreateEvent(value, e.clientX, e.clientY);
-    };
-
-    return (
+  return (
+    <>
       <div
         ref={containerRef}
         onWheel={handleWheel}
@@ -813,8 +652,8 @@ export const TimelineCanvas = forwardRef<TimelineCanvasHandle, TimelineCanvasPro
           {t("timeline.canvas.footnote")}
         </div>
       </div>
-    );
-  },
-);
-
-TimelineCanvas.displayName = "TimelineCanvas";
+      {/* Fuori dal div del canvas: niente overflow:hidden e i click non creano eventi. */}
+      {balloonAnchor && renderBalloon?.(balloonAnchor)}
+    </>
+  );
+};

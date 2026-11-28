@@ -1,13 +1,14 @@
-import React, { useRef, useState, useCallback } from "react";
+import React, { useRef } from "react";
 import { TimelineEventListItem } from "../../types/timeline";
 import { colors, fonts } from "../theme/theme";
-import { Viewport } from "./TimelineCanvas";
+import { TimelineViewport } from "./viewport";
 import { useLocalization } from "../../context/LocalizationContext";
 import { Button } from "../common/Button";
 
 interface TimelineMinimapProps {
   events: TimelineEventListItem[];
-  viewport: Viewport | null;
+  viewport: TimelineViewport;
+  width: number;
   onJumpTo: (value: number) => void;
   onPanBy: (deltaValue: number) => void;
   onShowAll: () => void;
@@ -23,6 +24,7 @@ const WINDOW_MULTIPLIER = 8;
 export const TimelineMinimap: React.FC<TimelineMinimapProps> = ({
   events,
   viewport,
+  width,
   onJumpTo,
   onPanBy,
   onShowAll,
@@ -30,14 +32,8 @@ export const TimelineMinimap: React.FC<TimelineMinimapProps> = ({
   const { t } = useLocalization();
 
   const containerRef = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(800);
   const isDraggingViewport = useRef(false);
   const dragStartX = useRef(0);
-
-  const measure = useCallback((el: HTMLDivElement | null) => {
-    containerRef.current = el;
-    if (el) setWidth(el.getBoundingClientRect().width);
-  }, []);
 
   if (events.length === 0) return null;
 
@@ -46,7 +42,9 @@ export const TimelineMinimap: React.FC<TimelineMinimapProps> = ({
   const totalMax = Math.max(...allValues);
   const totalRange = Math.max(1, totalMax - totalMin);
 
-  const viewportRange = viewport ? Math.max(1, viewport.maxValue - viewport.minValue) : totalRange;
+  const viewMin = viewport.center - width / 2 / viewport.pixelsPerDay;
+  const viewMax = viewport.center + width / 2 / viewport.pixelsPerDay;
+  const viewportRange = Math.max(1, viewMax - viewMin);
 
   // Finestra della minimappa: piena estensione dei dati quando lo zoom è "normale",
   // ma si restringe attorno al viewport corrente quando si è molto zoomati, così
@@ -54,7 +52,7 @@ export const TimelineMinimap: React.FC<TimelineMinimapProps> = ({
   const windowRange = Math.min(totalRange, viewportRange * WINDOW_MULTIPLIER);
   const isWindowed = windowRange < totalRange - 1;
 
-  const windowCenter = viewport ? viewport.centerValue : (totalMin + totalMax) / 2;
+  const windowCenter = viewport.center;
   const padding = windowRange * 0.08;
   let spanMin = windowCenter - windowRange / 2 - padding;
   let spanMax = windowCenter + windowRange / 2 + padding;
@@ -72,8 +70,8 @@ export const TimelineMinimap: React.FC<TimelineMinimapProps> = ({
   const valueToX = (v: number) => ((v - spanMin) / spanRange) * width;
   const xToValue = (x: number) => spanMin + (x / width) * spanRange;
 
-  const viewX1 = viewport ? valueToX(viewport.minValue) : 0;
-  const viewX2 = viewport ? valueToX(viewport.maxValue) : width;
+  const viewX1 = valueToX(viewMin);
+  const viewX2 = valueToX(viewMax);
   const rectWidth = Math.max(6, viewX2 - viewX1); // mai sotto i 6px: resta sempre afferrabile
 
   const handleMouseDown = (e: React.MouseEvent) => {
@@ -98,7 +96,7 @@ export const TimelineMinimap: React.FC<TimelineMinimapProps> = ({
 
   return (
     <div
-      ref={measure}
+      ref={containerRef}
       onMouseMove={handleMouseMove}
       onMouseUp={endDrag}
       onMouseLeave={endDrag}

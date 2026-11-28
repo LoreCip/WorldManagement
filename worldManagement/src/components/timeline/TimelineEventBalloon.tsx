@@ -3,12 +3,11 @@ import { X, ScrollText, Map as MapIcon } from "lucide-react";
 import { TimelineEvent, TimePrecision, TimelineCategory, TimeInput } from "../../types/timeline";
 import { timeInputToValue, valueToTimeInput } from "../../utils/timeConversion";
 import { colors, fonts, radii, Z_INDEX } from "../theme/theme";
-import { SelectedAnchor } from "./TimelineCanvas";
 import { useLocalization } from "../../context/LocalizationContext";
 import { useLinkableOptions } from "../../hooks/useLinkableOptions";
 import { Button } from "../common/Button";
 import { useEscape } from "../../hooks/useEscape";
-import { BALLOON_WIDTH, BALLOON_MAX_HEIGHT, BALLOON_GAP } from "./balloonLayout";
+import { BALLOON_WIDTH, BALLOON_MAX_HEIGHT, BALLOON_GAP, SelectedAnchor } from "./balloonLayout";
 
 interface TimelineEventBalloonProps {
   event: TimelineEvent;
@@ -140,7 +139,7 @@ export const TimelineEventBalloon: React.FC<TimelineEventBalloonProps> = ({
       onClick={(e) => e.stopPropagation()}
       onWheel={(e) => e.stopPropagation()}
       style={{
-        position: "fixed", // <-- era "absolute"
+        position: "absolute",
         left: `${anchor.x}px`,
         top: `${anchor.y + (isAbove ? -BALLOON_GAP : BALLOON_GAP)}px`,
         transform: `translate(-50%, ${isAbove ? "-100%" : "0"})`,
@@ -382,7 +381,11 @@ export const TimelineEventBalloon: React.FC<TimelineEventBalloonProps> = ({
               pill
               icon={ScrollText}
               onClick={() => onNavigateToArticle?.(linkedArticle.id)}
-              style={{ backgroundColor: `${colors.gold}1f`, color: colors.gold, borderColor: `${colors.gold}59` }}
+              style={{
+                backgroundColor: `${colors.gold}1f`,
+                color: colors.gold,
+                borderColor: `${colors.gold}59`,
+              }}
             >
               {linkedArticle.title} →
             </Button>
@@ -415,7 +418,11 @@ export const TimelineEventBalloon: React.FC<TimelineEventBalloonProps> = ({
               pill
               icon={MapIcon}
               onClick={() => onNavigateToMap?.(linkedMap.id)}
-              style={{ backgroundColor: `${colors.gold}1f`, color: colors.gold, borderColor: `${colors.gold}59` }}
+              style={{
+                backgroundColor: `${colors.gold}1f`,
+                color: colors.gold,
+                borderColor: `${colors.gold}59`,
+              }}
             >
               {linkedMap.title} →
             </Button>

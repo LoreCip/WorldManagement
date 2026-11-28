@@ -1,11 +1,7 @@
-import React, { useRef, useState, useCallback } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useTimeline } from "../hooks/useTimeline";
-import {
-  TimelineCanvas,
-  TimelineCanvasHandle,
-  Viewport,
-  SelectedAnchor,
-} from "../components/timeline/TimelineCanvas";
+import { TimelineCanvas } from "../components/timeline/TimelineCanvas";
+import { TimelineViewport, clampZoom, fitEvents } from "../components/timeline/viewport";
 import { TimelineMinimap } from "../components/timeline/TimelineMinimap";
 import { TimelineHeader } from "../components/timeline/TimelineHeader";
 import { TimelineEventBalloon } from "../components/timeline/TimelineEventBalloon";
@@ -22,9 +18,11 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
   onNavigateToArticle,
   onNavigateToMap,
 }) => {
-  const canvasRef = useRef<TimelineCanvasHandle>(null);
-  const [viewport, setViewport] = useState<Viewport | null>(null);
-  const [anchor, setAnchor] = useState<SelectedAnchor | null>(null);
+  const areaRef = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const [viewport, setViewport] = useState<TimelineViewport>({ center: 0, pixelsPerDay: 2 });
+  const [newEventPoint, setNewEventPoint] = useState<{ x: number; y: number } | null>(null);
+  const hasFramedOnce = useRef(false);
   const [showCategoryManager, setShowCategoryManager] = useState(false);
   const [showEraManager, setShowEraManager] = useState(false);
 
@@ -58,47 +56,56 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
     deleteSavedView,
   } = useTimeline();
 
-  const handleApplySavedView = useCallback((view: TimelineSavedView) => {
-    canvasRef.current?.applyView(view.center_value, view.pixels_per_day);
+  // L'area della timeline (canvas + balloon) e larga quanto la minimappa.
+  useEffect(() => {
+    const el = areaRef.current;
+    if (!el) return;
+    const observer = new ResizeObserver(([entry]) =>
+      setSize({ width: entry.contentRect.width, height: entry.contentRect.height }),
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
   }, []);
 
-  const handleSaveCurrentView = useCallback(
-    (name: string) => {
-      if (viewport) saveCurrentView(name, viewport.centerValue, viewport.pixelsPerDay);
-    },
-    [saveCurrentView, viewport],
-  );
+  const fitAll = () => {
+    const fitted = fitEvents(visibleEvents, size.width);
+    if (fitted) setViewport(fitted);
+  };
+  const zoomBy = (factor: number) =>
+    setViewport((v) => ({ ...v, pixelsPerDay: clampZoom(v.pixelsPerDay * factor) }));
 
-  const handleCreateEvent = useCallback(
-    (value: number, screenX?: number, screenY?: number) => {
-      handleNewEvent(value);
-      const canvas = canvasRef.current;
-      if (!canvas) return;
+  // Al primo caricamento inquadra tutti gli eventi.
+  useEffect(() => {
+    if (hasFramedOnce.current || size.width === 0) return;
+    const fitted = fitEvents(visibleEvents, size.width);
+    if (!fitted) return;
+    setViewport(fitted);
+    hasFramedOnce.current = true;
+  }, [visibleEvents, size.width]);
 
-      const point =
-        screenX != null && screenY != null ? { x: screenX, y: screenY } : canvas.getCenterPoint();
-
-      setAnchor(canvas.getAnchorForPoint(point.x, point.y, "below"));
-    },
-    [handleNewEvent],
-  );
+  const handleCreateEvent = (value: number, x: number, y: number) => {
+    handleNewEvent(value);
+    setNewEventPoint({ x, y });
+  };
 
   return (
     <div style={{ display: "flex", flexDirection: "column", width: "100%", height: "100%" }}>
       <TimelineHeader
-        onFitAll={() => canvasRef.current?.fitAll()}
-        onZoomIn={() => canvasRef.current?.zoomIn()}
-        onZoomOut={() => canvasRef.current?.zoomOut()}
-        onNewEvent={() => handleCreateEvent(viewport?.centerValue ?? 0)}
+        onFitAll={fitAll}
+        onZoomIn={() => zoomBy(1.4)}
+        onZoomOut={() => zoomBy(1 / 1.4)}
+        onNewEvent={() => handleCreateEvent(viewport.center, size.width / 2, size.height / 2)}
         categories={categories}
         activeCategoryIds={activeCategoryIds}
         onToggleCategory={toggleCategoryFilter}
         onClearCategoryFilters={clearCategoryFilters}
         onOpenCategoryManager={() => setShowCategoryManager(true)}
         savedViews={savedViews}
-        onApplySavedView={handleApplySavedView}
+        onApplySavedView={(view: TimelineSavedView) =>
+          setViewport({ center: view.center_value, pixelsPerDay: clampZoom(view.pixels_per_day) })
+        }
         onDeleteSavedView={deleteSavedView}
-        onSaveCurrentView={handleSaveCurrentView}
+        onSaveCurrentView={(name) => saveCurrentView(name, viewport.center, viewport.pixelsPerDay)}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         onOpenEraManager={() => setShowEraManager(true)}
@@ -107,42 +114,48 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
       />
 
       {/* position:relative — il balloon si ancora dentro questo contenitore */}
-      <div style={{ flex: 1, minHeight: 0, position: "relative" }}>
+      <div ref={areaRef} style={{ flex: 1, minHeight: 0, position: "relative" }}>
         <TimelineCanvas
-          ref={canvasRef}
           events={visibleEvents}
           eras={eras}
           todayValue={campaignSettings.current_date_value}
           selectedId={isModalOpen ? currentEvent.id || null : null}
           onSelectEvent={handleSelectEvent}
           onCreateEvent={handleCreateEvent}
+          viewport={viewport}
           onViewportChange={setViewport}
-          onSelectedAnchorChange={setAnchor}
+          width={size.width}
+          height={size.height}
+          newEventPoint={newEventPoint}
+          renderBalloon={
+            isModalOpen
+              ? (anchor) => (
+                  <TimelineEventBalloon
+                    event={currentEvent}
+                    anchor={anchor}
+                    isEditing={isEditing}
+                    categories={categories}
+                    onChange={setCurrentEvent}
+                    onSave={handleSave}
+                    onEdit={() => setIsEditing(true)}
+                    onDelete={() => handleDeleteEvent(currentEvent.id)}
+                    onClose={closeModal}
+                    onNavigateToArticle={onNavigateToArticle}
+                    onNavigateToMap={onNavigateToMap}
+                  />
+                )
+              : undefined
+          }
         />
-
-        {isModalOpen && anchor && (
-          <TimelineEventBalloon
-            event={currentEvent}
-            anchor={anchor}
-            isEditing={isEditing}
-            categories={categories}
-            onChange={setCurrentEvent}
-            onSave={handleSave}
-            onEdit={() => setIsEditing(true)}
-            onDelete={() => handleDeleteEvent(currentEvent.id)}
-            onClose={closeModal}
-            onNavigateToArticle={onNavigateToArticle}
-            onNavigateToMap={onNavigateToMap}
-          />
-        )}
       </div>
 
       <TimelineMinimap
         events={visibleEvents}
         viewport={viewport}
-        onJumpTo={(v) => canvasRef.current?.jumpTo(v)}
-        onPanBy={(delta) => canvasRef.current?.panBy(delta)}
-        onShowAll={() => canvasRef.current?.fitAll()}
+        width={size.width}
+        onJumpTo={(center) => setViewport((v) => ({ ...v, center }))}
+        onPanBy={(delta) => setViewport((v) => ({ ...v, center: v.center + delta }))}
+        onShowAll={fitAll}
       />
 
       {showCategoryManager && (
