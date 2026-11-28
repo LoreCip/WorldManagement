@@ -27,8 +27,6 @@ import { Button } from "../components/common/Button";
 import { useRelations } from "../hooks/useRelations";
 import { CharacterNode, CharacterNodeFlowData } from "../components/relations/CharacterNode";
 import { RelationEdge, RelationEdgeFlowData } from "../components/relations/RelationEdge";
-import { GapEdge } from "../components/relations/GapEdge";
-import { UncertainEdge } from "../components/relations/UncertainEdge";
 import { NodeDrawer } from "../components/relations/NodeDrawer";
 import { EdgeDrawer } from "../components/relations/EdgeDrawer";
 import { RelationsToolbar } from "../components/relations/RelationsToolbar";
@@ -49,7 +47,7 @@ interface RelationsViewProps {
 }
 
 const nodeTypes = { relationNode: CharacterNode };
-const edgeTypes = { relation: RelationEdge, gap: GapEdge, uncertain: UncertainEdge };
+const edgeTypes = { relation: RelationEdge, gap: RelationEdge, uncertain: RelationEdge };
 
 type PendingConnection = {
   sourceNodeId: string;
@@ -112,11 +110,21 @@ const RelationsCanvas: React.FC<RelationsViewProps> = ({
     setIsCreatingFromEmpty(false);
   };
 
-  const nodesById = useMemo(() => {
-    const map: Record<string, GraphNodeData> = {};
-    allNodes.forEach((n) => (map[n.id] = n));
-    return map;
-  }, [allNodes]);
+  const nodesById = useMemo(
+    () => Object.fromEntries(allNodes.map((n) => [n.id, n])) as Record<string, GraphNodeData>,
+    [allNodes],
+  );
+
+  // Apre l'EdgeDrawer in modifica su un arco esistente.
+  const editEdge = useCallback((e: GraphEdgeData) => {
+    setPendingEdge({
+      sourceNodeId: e.sourceNodeId,
+      targetNodeId: e.targetNodeId,
+      edgeId: e.id,
+      sourceHandle: e.sourceHandle,
+      targetHandle: e.targetHandle,
+    });
+  }, []);
 
   // Nodi/archi risultanti dalla "modalità focus" (BFS attorno al nodo selezionato,
   // per N passi dove N è regolabile dallo stepper in toolbar).
@@ -161,7 +169,6 @@ const RelationsCanvas: React.FC<RelationsViewProps> = ({
       const matchesSearch = !q || n.displayName.toLowerCase().includes(q);
       const data: CharacterNodeFlowData = {
         node: n,
-        onOpenDrawer: setSelectedNodeId,
         onNavigateToView: setCurrentViewId,
       };
       return {
@@ -259,16 +266,9 @@ const RelationsCanvas: React.FC<RelationsViewProps> = ({
     (_evt, edge) => {
       if (edge.id === "__draft__") return;
       const original = allEdges.find((e) => e.id === edge.id);
-      if (!original) return;
-      setPendingEdge({
-        sourceNodeId: original.sourceNodeId,
-        targetNodeId: original.targetNodeId,
-        edgeId: original.id,
-        sourceHandle: original.sourceHandle,
-        targetHandle: original.targetHandle,
-      });
+      if (original) editEdge(original);
     },
-    [allEdges],
+    [allEdges, editEdge],
   );
 
   const onConnect: OnConnect = useCallback(
@@ -278,13 +278,7 @@ const RelationsCanvas: React.FC<RelationsViewProps> = ({
       // quello per la modifica invece di permettere un duplicato/bidirezionale.
       const existing = findEdgeBetween(connection.source, connection.target);
       if (existing) {
-        setPendingEdge({
-          sourceNodeId: existing.sourceNodeId,
-          targetNodeId: existing.targetNodeId,
-          edgeId: existing.id,
-          sourceHandle: existing.sourceHandle,
-          targetHandle: existing.targetHandle,
-        });
+        editEdge(existing);
       } else {
         // connection.sourceHandle/targetHandle sono l'id esatto (top/right/bottom/left)
         // dell'handle da cui l'utente ha effettivamente iniziato/terminato il trascinamento:
@@ -298,7 +292,7 @@ const RelationsCanvas: React.FC<RelationsViewProps> = ({
       }
       setDraftEdgePreview(null);
     },
-    [findEdgeBetween],
+    [findEdgeBetween, editEdge],
   );
 
   const handleCreateQuickNode = useCallback(
@@ -409,7 +403,7 @@ const RelationsCanvas: React.FC<RelationsViewProps> = ({
         views={views}
         currentViewId={currentViewId}
         onSelectView={setCurrentViewId}
-        onCreateView={(title, type) => createView(title, type)}
+        onCreateView={createView}
         onDeleteView={handleDeleteView}
         searchQuery={searchQuery}
         onSearch={setSearchQuery}
@@ -624,6 +618,7 @@ const RelationsCanvas: React.FC<RelationsViewProps> = ({
 
             {pendingEdge && (
               <EdgeDrawer
+                key={pendingEdge.edgeId ?? `${pendingEdge.sourceNodeId}-${pendingEdge.targetNodeId}`}
                 edge={{
                   id: pendingEdge.edgeId,
                   sourceNodeId: pendingEdge.sourceNodeId,
@@ -645,15 +640,7 @@ const RelationsCanvas: React.FC<RelationsViewProps> = ({
                 }
                 onEditConflicting={(edgeId) => {
                   const conflict = allEdges.find((e) => e.id === edgeId);
-                  if (conflict) {
-                    setPendingEdge({
-                      sourceNodeId: conflict.sourceNodeId,
-                      targetNodeId: conflict.targetNodeId,
-                      edgeId: conflict.id,
-                      sourceHandle: conflict.sourceHandle,
-                      targetHandle: conflict.targetHandle,
-                    });
-                  }
+                  if (conflict) editEdge(conflict);
                 }}
               />
             )}

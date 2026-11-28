@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { X, ScrollText, Drama, Link2 } from "lucide-react";
+import { X, ScrollText, Drama, Link2, type LucideIcon } from "lucide-react";
 import { colors, fonts, radii, fieldLabelStyle, inputStyle } from "../theme/theme";
 import { useLocalization } from "../../context/LocalizationContext";
 import { GraphNodeData, GraphView } from "../../types/relations";
@@ -56,30 +56,112 @@ export const NodeDrawer: React.FC<NodeDrawerProps> = ({
 
   useEffect(() => setDraft(node), [node]);
 
-  useEffect(() => {
-    if (systems.length > 0 && !selectedSystemId) setSelectedSystemId(systems[0].id);
-  }, [systems, selectedSystemId]);
+  const systemId = selectedSystemId || systems[0]?.id || "";
 
-  const filteredArticles = articles
-    .filter((a) => a.title.toLowerCase().includes(articleQuery.toLowerCase()))
-    .slice(0, 8);
-  const filteredSheets = sheets
-    .filter((s) => s.name.toLowerCase().includes(sheetQuery.toLowerCase()))
-    .slice(0, 8);
   const linkedArticleTitle = articles.find((a) => a.id === draft.wikiArticleId)?.title;
   const linkedSheetName = sheets.find((s) => s.id === draft.characterId)?.name;
   const otherViews = views.filter((v) => v.id !== currentViewId);
   const linkedViewTitle = views.find((v) => v.id === draft.linkedViewId)?.title;
 
   const handlePromote = async () => {
-    if (!selectedSystemId) return;
+    if (!systemId) return;
     setIsPromoting(true);
     try {
-      const sheetId = await onPromote(node.id, selectedSystemId);
+      const sheetId = await onPromote(node.id, systemId);
       onOpenCharacterSheet?.(sheetId);
     } finally {
       setIsPromoting(false);
     }
+  };
+
+  // Riga "collegato": bottone che apre il collegamento + X per scollegarlo.
+  const renderLinked = (
+    icon: LucideIcon,
+    label: string,
+    color: string,
+    onOpen: () => void,
+    onUnlink: () => void,
+  ) => (
+    <div style={{ display: "flex", gap: "0.4rem" }}>
+      <Button
+        variant="secondary"
+        size="sm"
+        icon={icon}
+        onClick={onOpen}
+        style={{ flex: 1, justifyContent: "flex-start", color, borderColor: `${color}55` }}
+      >
+        {label} →
+      </Button>
+      <Button
+        variant="secondary"
+        iconOnly
+        size="sm"
+        icon={X}
+        onClick={onUnlink}
+        title={t("relations.nodeDrawer.unlink")}
+      />
+    </div>
+  );
+
+  // Campo di ricerca con elenco risultati (max 8) per scegliere cosa collegare.
+  const renderSearchPicker = (
+    query: string,
+    setQuery: (q: string) => void,
+    placeholder: string,
+    items: { id: string; label: string }[],
+    onPick: (id: string) => void,
+  ) => {
+    const results = items
+      .filter((i) => i.label.toLowerCase().includes(query.toLowerCase()))
+      .slice(0, 8);
+    return (
+      <div style={{ position: "relative" }}>
+        <input
+          style={inputStyle}
+          placeholder={placeholder}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        {query.trim().length > 0 && (
+          <div
+            style={{
+              backgroundColor: colors.bgPanelRaised,
+              border: `1px solid ${colors.border}`,
+              borderRadius: radii.sm,
+              marginTop: "0.3rem",
+              maxHeight: "160px",
+              overflowY: "auto",
+            }}
+          >
+            {results.length === 0 ? (
+              <div style={{ padding: "0.5rem 0.6rem", fontSize: "0.78rem", color: colors.textFaint }}>
+                {t("relations.nodeDrawer.noResults")}
+              </div>
+            ) : (
+              results.map((i) => (
+                <div
+                  key={i.id}
+                  onClick={() => {
+                    onPick(i.id);
+                    setQuery("");
+                  }}
+                  style={{
+                    padding: "0.5rem 0.6rem",
+                    fontSize: "0.82rem",
+                    cursor: "pointer",
+                    borderBottom: `1px solid ${colors.borderSubtle}`,
+                  }}
+                  onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = colors.bgPanel)}
+                  onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")}
+                >
+                  {i.label}
+                </div>
+              ))
+            )}
+          </div>
+        )}
+      </div>
+    );
   };
 
   const footer = (
@@ -159,189 +241,54 @@ export const NodeDrawer: React.FC<NodeDrawerProps> = ({
       {/* Collegamento a voce Wiki */}
       <div style={{ borderTop: `1px solid ${colors.borderSubtle}`, paddingTop: "0.8rem" }}>
         <label style={fieldLabelStyle}>{t("relations.actions.linkWiki")}</label>
-        {draft.wikiArticleId ? (
-          <div style={{ display: "flex", gap: "0.4rem" }}>
-            <Button
-              variant="secondary"
-              size="sm"
-              icon={ScrollText}
-              onClick={() => onOpenWiki?.(draft.wikiArticleId!)}
-              style={{ flex: 1, justifyContent: "flex-start", color: colors.gold, borderColor: `${colors.gold}55` }}
-            >
-              {linkedArticleTitle ?? draft.wikiArticleId} →
-            </Button>
-            <Button
-              variant="secondary"
-              iconOnly
-              size="sm"
-              icon={X}
-              onClick={() => setDraft({ ...draft, wikiArticleId: undefined })}
-              title={t("relations.nodeDrawer.unlink")}
-            />
-          </div>
-        ) : (
-          <div style={{ position: "relative" }}>
-            <input
-              style={inputStyle}
-              placeholder={t("relations.nodeDrawer.wikiSearchPlaceholder")}
-              value={articleQuery}
-              onChange={(e) => setArticleQuery(e.target.value)}
-            />
-            {articleQuery.trim().length > 0 && (
-              <div
-                style={{
-                  backgroundColor: colors.bgPanelRaised,
-                  border: `1px solid ${colors.border}`,
-                  borderRadius: radii.sm,
-                  marginTop: "0.3rem",
-                  maxHeight: "160px",
-                  overflowY: "auto",
-                }}
-              >
-                {filteredArticles.length === 0 ? (
-                  <div
-                    style={{
-                      padding: "0.5rem 0.6rem",
-                      fontSize: "0.78rem",
-                      color: colors.textFaint,
-                    }}
-                  >
-                    {t("relations.nodeDrawer.noResults")}
-                  </div>
-                ) : (
-                  filteredArticles.map((a) => (
-                    <div
-                      key={a.id}
-                      onClick={() => {
-                        setDraft({ ...draft, wikiArticleId: a.id });
-                        setArticleQuery("");
-                      }}
-                      style={{
-                        padding: "0.5rem 0.6rem",
-                        fontSize: "0.82rem",
-                        cursor: "pointer",
-                        borderBottom: `1px solid ${colors.borderSubtle}`,
-                      }}
-                      onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = colors.bgPanel)}
-                      onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")}
-                    >
-                      {a.title}
-                    </div>
-                  ))
-                )}
-              </div>
+        {draft.wikiArticleId
+          ? renderLinked(
+              ScrollText,
+              linkedArticleTitle ?? draft.wikiArticleId,
+              colors.gold,
+              () => onOpenWiki?.(draft.wikiArticleId!),
+              () => setDraft({ ...draft, wikiArticleId: undefined }),
+            )
+          : renderSearchPicker(
+              articleQuery,
+              setArticleQuery,
+              t("relations.nodeDrawer.wikiSearchPlaceholder"),
+              articles.map((a) => ({ id: a.id, label: a.title })),
+              (id) => setDraft({ ...draft, wikiArticleId: id }),
             )}
-          </div>
-        )}
       </div>
 
       {/* Collegamento a scheda personaggio esistente (alternativa alla promozione) */}
       <div>
         <label style={fieldLabelStyle}>{t("relations.nodeDrawer.sheetLabel")}</label>
-        {draft.characterId ? (
-          <div style={{ display: "flex", gap: "0.4rem" }}>
-            <Button
-              variant="secondary"
-              size="sm"
-              icon={Drama}
-              onClick={() => onOpenCharacterSheet?.(draft.characterId!)}
-              style={{ flex: 1, justifyContent: "flex-start", color: colors.gold, borderColor: `${colors.gold}55` }}
-            >
-              {linkedSheetName ?? draft.characterId} →
-            </Button>
-            <Button
-              variant="secondary"
-              iconOnly
-              size="sm"
-              icon={X}
-              onClick={() => setDraft({ ...draft, characterId: undefined })}
-              title={t("relations.nodeDrawer.unlink")}
-            />
-          </div>
-        ) : (
-          <div style={{ position: "relative" }}>
-            <input
-              style={inputStyle}
-              placeholder={t("relations.nodeDrawer.sheetSearchPlaceholder")}
-              value={sheetQuery}
-              onChange={(e) => setSheetQuery(e.target.value)}
-            />
-            {sheetQuery.trim().length > 0 && (
-              <div
-                style={{
-                  backgroundColor: colors.bgPanelRaised,
-                  border: `1px solid ${colors.border}`,
-                  borderRadius: radii.sm,
-                  marginTop: "0.3rem",
-                  maxHeight: "160px",
-                  overflowY: "auto",
-                }}
-              >
-                {filteredSheets.length === 0 ? (
-                  <div
-                    style={{
-                      padding: "0.5rem 0.6rem",
-                      fontSize: "0.78rem",
-                      color: colors.textFaint,
-                    }}
-                  >
-                    {t("relations.nodeDrawer.noResults")}
-                  </div>
-                ) : (
-                  filteredSheets.map((s) => (
-                    <div
-                      key={s.id}
-                      onClick={() => {
-                        setDraft({ ...draft, characterId: s.id, type: "character" });
-                        setSheetQuery("");
-                      }}
-                      style={{
-                        padding: "0.5rem 0.6rem",
-                        fontSize: "0.82rem",
-                        cursor: "pointer",
-                        borderBottom: `1px solid ${colors.borderSubtle}`,
-                      }}
-                      onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = colors.bgPanel)}
-                      onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")}
-                    >
-                      {s.name}
-                    </div>
-                  ))
-                )}
-              </div>
+        {draft.characterId
+          ? renderLinked(
+              Drama,
+              linkedSheetName ?? draft.characterId,
+              colors.gold,
+              () => onOpenCharacterSheet?.(draft.characterId!),
+              () => setDraft({ ...draft, characterId: undefined }),
+            )
+          : renderSearchPicker(
+              sheetQuery,
+              setSheetQuery,
+              t("relations.nodeDrawer.sheetSearchPlaceholder"),
+              sheets.map((s) => ({ id: s.id, label: s.name })),
+              (id) => setDraft({ ...draft, characterId: id, type: "character" }),
             )}
-          </div>
-        )}
       </div>
 
       {/* Vista collegata: trasforma il nodo in un "portale" verso un'altra vista */}
       <div>
         <label style={fieldLabelStyle}>{t("relations.nodeDrawer.linkedViewLabel")}</label>
         {draft.linkedViewId ? (
-          <div style={{ display: "flex", gap: "0.4rem" }}>
-            <Button
-              variant="secondary"
-              size="sm"
-              icon={Link2}
-              onClick={() => onNavigateToView?.(draft.linkedViewId!)}
-              style={{
-                flex: 1,
-                justifyContent: "flex-start",
-                color: colors.indigo,
-                borderColor: `${colors.indigo}55`,
-              }}
-            >
-              {linkedViewTitle ?? draft.linkedViewId} →
-            </Button>
-            <Button
-              variant="secondary"
-              iconOnly
-              size="sm"
-              icon={X}
-              onClick={() => setDraft({ ...draft, linkedViewId: undefined })}
-              title={t("relations.nodeDrawer.unlink")}
-            />
-          </div>
+          renderLinked(
+            Link2,
+            linkedViewTitle ?? draft.linkedViewId,
+            colors.indigo,
+            () => onNavigateToView?.(draft.linkedViewId!),
+            () => setDraft({ ...draft, linkedViewId: undefined }),
+          )
         ) : otherViews.length > 0 ? (
           <select
             value=""
@@ -386,7 +333,7 @@ export const NodeDrawer: React.FC<NodeDrawerProps> = ({
           {systems.length > 0 ? (
             <>
               <select
-                value={selectedSystemId}
+                value={systemId}
                 onChange={(e) => setSelectedSystemId(e.target.value)}
                 style={{ ...inputStyle, marginBottom: "0.5rem" }}
               >

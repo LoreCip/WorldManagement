@@ -8,7 +8,6 @@ import { Button } from "../common/Button";
 
 export interface CharacterNodeFlowData extends Record<string, unknown> {
   node: GraphNodeData;
-  onOpenDrawer: (nodeId: string) => void;
   /** Se il nodo ha un linkedViewId, permette di saltare direttamente
    *  alla vista collegata cliccando il badge 🔗 (senza aprire il drawer). */
   onNavigateToView?: (viewId: string) => void;
@@ -26,38 +25,17 @@ const handleStyle: React.CSSProperties = {
  *  un arco da/verso qualunque lato del nodo, non solo sopra/sotto. */
 const FourWayHandles: React.FC = () => (
   <>
-    <Handle
-      type="source"
-      id="top"
-      position={Position.Top}
-      style={handleStyle}
-      isConnectableStart
-      isConnectableEnd
-    />
-    <Handle
-      type="source"
-      id="right"
-      position={Position.Right}
-      style={handleStyle}
-      isConnectableStart
-      isConnectableEnd
-    />
-    <Handle
-      type="source"
-      id="bottom"
-      position={Position.Bottom}
-      style={handleStyle}
-      isConnectableStart
-      isConnectableEnd
-    />
-    <Handle
-      type="source"
-      id="left"
-      position={Position.Left}
-      style={handleStyle}
-      isConnectableStart
-      isConnectableEnd
-    />
+    {(["top", "right", "bottom", "left"] as const).map((side) => (
+      <Handle
+        key={side}
+        type="source"
+        id={side}
+        position={side as Position}
+        style={handleStyle}
+        isConnectableStart
+        isConnectableEnd
+      />
+    ))}
   </>
 );
 
@@ -95,7 +73,7 @@ const PortalBadge: React.FC<{
 
 export const CharacterNode: React.FC<NodeProps> = ({ data, selected }) => {
   const { t } = useLocalization();
-  const { node, onOpenDrawer, onNavigateToView } = data as CharacterNodeFlowData;
+  const { node, onNavigateToView } = data as CharacterNodeFlowData;
 
   const accent = node.type === "character" ? colors.crimson : colors.gold;
 
@@ -103,7 +81,6 @@ export const CharacterNode: React.FC<NodeProps> = ({ data, selected }) => {
   if (node.type === "unknown") {
     return (
       <div
-        onClick={() => onOpenDrawer(node.id)}
         style={{
           position: "relative",
           width: 150,
@@ -134,7 +111,6 @@ export const CharacterNode: React.FC<NodeProps> = ({ data, selected }) => {
   if (node.type === "placeholder") {
     return (
       <div
-        onClick={() => onOpenDrawer(node.id)}
         style={{
           position: "relative",
           width: 170,
@@ -173,7 +149,6 @@ export const CharacterNode: React.FC<NodeProps> = ({ data, selected }) => {
   // --- Stato "Full": personaggio o entità con scheda ---
   return (
     <div
-      onClick={() => onOpenDrawer(node.id)}
       style={{
         position: "relative",
         width: 190,

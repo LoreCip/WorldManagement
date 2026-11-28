@@ -29,6 +29,7 @@ interface EdgeDrawerProps {
 // appare accanto al punto dove si sta disegnando la connessione senza
 // coprire meta canvas. Aggiungo solo la chiusura via ESC per coerenza di
 // comportamento con gli altri overlay dell'app.
+// Il parent lo rimonta (key) quando cambia l'arco, cosi lo stato riparte pulito.
 export const EdgeDrawer: React.FC<EdgeDrawerProps> = ({
   edge,
   nodesById,
@@ -54,15 +55,6 @@ export const EdgeDrawer: React.FC<EdgeDrawerProps> = ({
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [onClose]);
-
-  useEffect(() => {
-    setType(edge.type ?? relationOptions[0] ?? "custom");
-    setLabel(edge.label ?? "");
-    setDescription(edge.description ?? "");
-    setIsUncertain(edge.isUncertain ?? false);
-    setGapCount(edge.generationalGapCount);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [edge.id ?? `${edge.sourceNodeId}-${edge.targetNodeId}`]);
 
   // Notifica il canvas ad ogni cambio, per l'anteprima live dell'arco.
   useEffect(() => {
