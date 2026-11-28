@@ -73,8 +73,10 @@ pub fn register_commands() -> impl Fn(tauri::ipc::Invoke) -> bool {
         relations::commands::save_graph_edge,
         relations::commands::delete_graph_edge,
         relations::commands::get_all_graph_views,
-        relations::commands::save_graph_view,
+        relations::commands::create_graph_view,
         relations::commands::delete_graph_view,
+        relations::commands::add_node_to_view,
+        relations::commands::remove_node_from_view,
         relations::commands::update_graph_view_positions
     ]
 }

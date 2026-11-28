@@ -65,10 +65,6 @@ export interface GraphView {
   description?: string;
   type: GraphViewType;
 
-  // Root node per le viste focalizzate (opzionale)
-  focusNodeId?: GraphNodeId;
-  focusDepth?: number; // raggio di distanza (es. 1 o 2 livelli)
-
   // Inclusione manuale nodi/archi
   nodeIds: GraphNodeId[];
   edgeIds: GraphEdgeId[];

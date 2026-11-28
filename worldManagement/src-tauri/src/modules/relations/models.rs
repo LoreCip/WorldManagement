@@ -81,11 +81,6 @@ pub struct GraphView {
     #[serde(rename = "type")]
     pub view_type: String,
 
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub focus_node_id: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub focus_depth: Option<i64>,
-
     #[serde(default)]
     pub node_ids: Vec<String>,
     #[serde(default)]

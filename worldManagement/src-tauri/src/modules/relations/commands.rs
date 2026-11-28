@@ -158,8 +158,13 @@ pub fn get_all_graph_edges(state: State<'_, DbState>) -> Result<Vec<GraphEdgeDat
     Ok(list)
 }
 
+/// Con `view_id`, l'arco viene anche aggiunto a quella vista.
 #[tauri::command]
-pub fn save_graph_edge(state: State<'_, DbState>, mut edge: GraphEdgeData) -> Result<String, String> {
+pub fn save_graph_edge(
+    state: State<'_, DbState>,
+    mut edge: GraphEdgeData,
+    view_id: Option<String>,
+) -> Result<String, String> {
     let conn = state.0.lock().map_str()?;
 
     if edge.id.trim().is_empty() {
@@ -193,6 +198,14 @@ pub fn save_graph_edge(state: State<'_, DbState>, mut edge: GraphEdgeData) -> Re
         ),
     ).map_str()?;
 
+    if let Some(view_id) = view_id {
+        conn.execute(
+            "INSERT OR IGNORE INTO graph_view_edges (view_id, edge_id) VALUES (?1, ?2)",
+            (&view_id, &edge.id),
+        )
+        .map_str()?;
+    }
+
     Ok(edge.id)
 }
 
@@ -207,106 +220,152 @@ pub fn delete_graph_edge(state: State<'_, DbState>, id: String) -> Result<(), St
 // VISTE
 // ---------------------------------------------------------------------------
 
-fn row_to_view(row: &rusqlite::Row) -> rusqlite::Result<GraphView> {
-    let node_ids_json: String = row.get(5)?;
-    let edge_ids_json: String = row.get(6)?;
-    let positions_json: String = row.get(7)?;
-
-    Ok(GraphView {
-        id: row.get(0)?,
-        title: row.get(1)?,
-        description: row.get(2)?,
-        view_type: row.get(3)?,
-        focus_node_id: row.get(4)?,
-        focus_depth: row.get(8)?,
-        node_ids: serde_json::from_str(&node_ids_json).unwrap_or_default(),
-        edge_ids: serde_json::from_str(&edge_ids_json).unwrap_or_default(),
-        positions: serde_json::from_str(&positions_json).unwrap_or_default(),
-    })
-}
-
-const VIEW_COLUMNS: &str =
-    "id, title, description, type, focus_node_id, node_ids, edge_ids, positions, focus_depth";
-
 #[tauri::command]
 pub fn get_all_graph_views(state: State<'_, DbState>) -> Result<Vec<GraphView>, String> {
     let conn = state.0.lock().map_str()?;
-    let mut stmt = conn
-        .prepare(&format!("SELECT {} FROM graph_views ORDER BY title ASC", VIEW_COLUMNS))
-        .map_str()?;
 
-    let list = stmt
-        .query_map([], row_to_view)
+    let mut views: Vec<GraphView> = conn
+        .prepare("SELECT id, title, description, type FROM graph_views ORDER BY title ASC")
+        .map_str()?
+        .query_map([], |row| {
+            Ok(GraphView {
+                id: row.get(0)?,
+                title: row.get(1)?,
+                description: row.get(2)?,
+                view_type: row.get(3)?,
+                node_ids: Vec::new(),
+                edge_ids: Vec::new(),
+                positions: HashMap::new(),
+            })
+        })
         .map_str()?
         .filter_map(Result::ok)
         .collect();
+    let index: HashMap<String, usize> = views
+        .iter()
+        .enumerate()
+        .map(|(i, v)| (v.id.clone(), i))
+        .collect();
 
-    Ok(list)
+    let mut stmt = conn
+        .prepare("SELECT view_id, node_id, x, y FROM graph_view_nodes")
+        .map_str()?;
+    let rows = stmt
+        .query_map([], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, Option<f64>>(2)?,
+                r.get::<_, Option<f64>>(3)?,
+            ))
+        })
+        .map_str()?;
+    for (view_id, node_id, x, y) in rows.filter_map(Result::ok) {
+        let Some(&i) = index.get(&view_id) else {
+            continue;
+        };
+        if let (Some(x), Some(y)) = (x, y) {
+            views[i]
+                .positions
+                .insert(node_id.clone(), GraphPosition { x, y });
+        }
+        views[i].node_ids.push(node_id);
+    }
+
+    let mut stmt = conn
+        .prepare("SELECT view_id, edge_id FROM graph_view_edges")
+        .map_str()?;
+    let rows = stmt
+        .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))
+        .map_str()?;
+    for (view_id, edge_id) in rows.filter_map(Result::ok) {
+        if let Some(&i) = index.get(&view_id) {
+            views[i].edge_ids.push(edge_id);
+        }
+    }
+
+    Ok(views)
 }
 
 #[tauri::command]
-pub fn save_graph_view(state: State<'_, DbState>, mut view: GraphView) -> Result<String, String> {
+pub fn create_graph_view(
+    state: State<'_, DbState>,
+    title: String,
+    view_type: String,
+) -> Result<String, String> {
     let conn = state.0.lock().map_str()?;
-
-    if view.id.trim().is_empty() {
-        view.id = Uuid::new_v4().to_string();
-    }
-
-    let node_ids_json = serde_json::to_string(&view.node_ids).map_str()?;
-    let edge_ids_json = serde_json::to_string(&view.edge_ids).map_str()?;
-    let positions_json = serde_json::to_string(&view.positions).map_str()?;
-
+    let id = Uuid::new_v4().to_string();
     conn.execute(
-        "INSERT INTO graph_views (id, title, description, type, focus_node_id, focus_depth, node_ids, edge_ids, positions, updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, CURRENT_TIMESTAMP)
-         ON CONFLICT(id) DO UPDATE SET
-            title = excluded.title,
-            description = excluded.description,
-            type = excluded.type,
-            focus_node_id = excluded.focus_node_id,
-            focus_depth = excluded.focus_depth,
-            node_ids = excluded.node_ids,
-            edge_ids = excluded.edge_ids,
-            positions = excluded.positions,
-            updated_at = CURRENT_TIMESTAMP",
-        (
-            &view.id,
-            &view.title,
-            &view.description,
-            &view.view_type,
-            &view.focus_node_id,
-            &view.focus_depth,
-            &node_ids_json,
-            &edge_ids_json,
-            &positions_json,
-        ),
-    ).map_str()?;
-
-    Ok(view.id)
+        "INSERT INTO graph_views (id, title, type) VALUES (?1, ?2, ?3)",
+        (&id, &title, &view_type),
+    )
+    .map_str()?;
+    Ok(id)
 }
 
 #[tauri::command]
 pub fn delete_graph_view(state: State<'_, DbState>, id: String) -> Result<(), String> {
     let conn = state.0.lock().map_str()?;
-    conn.execute("DELETE FROM graph_views WHERE id = ?1", [&id]).map_str()?;
+    conn.execute("DELETE FROM graph_views WHERE id = ?1", [&id])
+        .map_str()?;
     Ok(())
 }
 
-/// Aggiorna solo le posizioni di una vista (chiamata frequente durante il drag dei nodi
-/// sul canvas: evita di dover reinviare titolo/descrizione/nodeIds ad ogni spostamento).
+/// Aggiunge un nodo alla vista in quella posizione (o lo sposta, se c'e gia).
+#[tauri::command]
+pub fn add_node_to_view(
+    state: State<'_, DbState>,
+    view_id: String,
+    node_id: String,
+    position: GraphPosition,
+) -> Result<(), String> {
+    let conn = state.0.lock().map_str()?;
+    conn.execute(
+        "INSERT INTO graph_view_nodes (view_id, node_id, x, y) VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT(view_id, node_id) DO UPDATE SET x = excluded.x, y = excluded.y",
+        (&view_id, &node_id, position.x, position.y),
+    )
+    .map_str()?;
+    Ok(())
+}
+
+/// Toglie il nodo dalla vista (non dal grafo), insieme agli archi della vista che lo toccano.
+#[tauri::command]
+pub fn remove_node_from_view(
+    state: State<'_, DbState>,
+    view_id: String,
+    node_id: String,
+) -> Result<(), String> {
+    let conn = state.0.lock().map_str()?;
+    conn.execute(
+        "DELETE FROM graph_view_edges WHERE view_id = ?1 AND edge_id IN
+           (SELECT id FROM graph_edges WHERE source_node_id = ?2 OR target_node_id = ?2)",
+        (&view_id, &node_id),
+    )
+    .map_str()?;
+    conn.execute(
+        "DELETE FROM graph_view_nodes WHERE view_id = ?1 AND node_id = ?2",
+        (&view_id, &node_id),
+    )
+    .map_str()?;
+    Ok(())
+}
+
+/// Aggiorna le posizioni dei nodi passati; gli altri nodi della vista restano dove sono.
 #[tauri::command]
 pub fn update_graph_view_positions(
     state: State<'_, DbState>,
     id: String,
     positions: HashMap<String, GraphPosition>,
 ) -> Result<(), String> {
-    let conn = state.0.lock().map_str()?;
-    let positions_json = serde_json::to_string(&positions).map_str()?;
-
-    conn.execute(
-        "UPDATE graph_views SET positions = ?1, updated_at = CURRENT_TIMESTAMP WHERE id = ?2",
-        (&positions_json, &id),
-    ).map_str()?;
-
-    Ok(())
+    let mut conn = state.0.lock().map_str()?;
+    let tx = conn.transaction().map_str()?;
+    for (node_id, p) in &positions {
+        tx.execute(
+            "UPDATE graph_view_nodes SET x = ?1, y = ?2 WHERE view_id = ?3 AND node_id = ?4",
+            (p.x, p.y, &id, node_id),
+        )
+        .map_str()?;
+    }
+    tx.commit().map_str()
 }

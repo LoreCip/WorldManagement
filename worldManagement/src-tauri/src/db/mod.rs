@@ -1,4 +1,6 @@
+use crate::modules::relations::models::GraphPosition;
 use rusqlite::Connection;
+use std::collections::HashMap;
 use uuid::Uuid;
 
 pub fn init_database(conn: &Connection) -> Result<(), rusqlite::Error> {
@@ -194,13 +196,24 @@ pub fn init_database(conn: &Connection) -> Result<(), rusqlite::Error> {
             title TEXT NOT NULL,
             description TEXT,
             type TEXT NOT NULL DEFAULT 'genealogy',
-            focus_node_id TEXT,
-            focus_depth INTEGER,
-            node_ids TEXT NOT NULL DEFAULT '[]',
-            edge_ids TEXT NOT NULL DEFAULT '[]',
-            positions TEXT NOT NULL DEFAULT '{}',
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
             updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        );
+
+        -- Nodi e archi di ogni vista. Le cascade tolgono da sole le righe di nodi,
+        -- archi o viste cancellati. x/y NULL = nodo senza posizione salvata.
+        CREATE TABLE IF NOT EXISTS graph_view_nodes (
+            view_id TEXT NOT NULL REFERENCES graph_views(id) ON DELETE CASCADE,
+            node_id TEXT NOT NULL REFERENCES graph_nodes(id) ON DELETE CASCADE,
+            x REAL,
+            y REAL,
+            PRIMARY KEY (view_id, node_id)
+        );
+
+        CREATE TABLE IF NOT EXISTS graph_view_edges (
+            view_id TEXT NOT NULL REFERENCES graph_views(id) ON DELETE CASCADE,
+            edge_id TEXT NOT NULL REFERENCES graph_edges(id) ON DELETE CASCADE,
+            PRIMARY KEY (view_id, edge_id)
         );
         "
     )?;
@@ -209,15 +222,29 @@ pub fn init_database(conn: &Connection) -> Result<(), rusqlite::Error> {
     // Migrazioni per DB creati prima che queste colonne esistessero.
     // category_id senza REFERENCES: SQLite non la applica in modo affidabile
     // via ALTER TABLE su tabelle gia popolate ("soft link", come map_portals.article_id).
-    add_column_if_missing(conn, "character_sheets", "sheet_variant", "TEXT NOT NULL DEFAULT 'pg'")?;
+    add_column_if_missing(
+        conn,
+        "character_sheets",
+        "sheet_variant",
+        "TEXT NOT NULL DEFAULT 'pg'",
+    )?;
     add_column_if_missing(conn, "timeline_events", "category_id", "TEXT")?;
     add_column_if_missing(conn, "graph_nodes", "linked_view_id", "TEXT")?;
     add_column_if_missing(conn, "graph_edges", "source_handle", "TEXT")?;
     add_column_if_missing(conn, "graph_edges", "target_handle", "TEXT")?;
     add_column_if_missing(conn, "graph_edges", "description", "TEXT")?;
+    migrate_graph_view_json(conn)?;
     ensure_default_timeline_categories_exist(conn)?;
     ensure_campaign_settings_row_exists(conn)?;
     Ok(())
+}
+
+fn has_column(conn: &Connection, table: &str, column: &str) -> Result<bool, rusqlite::Error> {
+    Ok(conn
+        .prepare(&format!("PRAGMA table_info({table})"))?
+        .query_map([], |row| row.get::<_, String>(1))?
+        .filter_map(|r| r.ok())
+        .any(|c| c == column))
 }
 
 fn add_column_if_missing(
@@ -226,15 +253,61 @@ fn add_column_if_missing(
     column: &str,
     ddl: &str,
 ) -> Result<(), rusqlite::Error> {
-    let exists = conn
-        .prepare(&format!("PRAGMA table_info({table})"))?
-        .query_map([], |row| row.get::<_, String>(1))?
-        .filter_map(|r| r.ok())
-        .any(|c| c == column);
-    if !exists {
-        conn.execute(&format!("ALTER TABLE {table} ADD COLUMN {column} {ddl}"), [])?;
+    if !has_column(conn, table, column)? {
+        conn.execute(
+            &format!("ALTER TABLE {table} ADD COLUMN {column} {ddl}"),
+            [],
+        )?;
     }
     Ok(())
+}
+
+/// Le viste salvavano nodi, archi e posizioni come JSON dentro graph_views:
+/// li sposta in graph_view_nodes/graph_view_edges (saltando gli id di elementi
+/// gia cancellati) e toglie le colonne vecchie. Gira una volta sola per DB.
+fn migrate_graph_view_json(conn: &Connection) -> Result<(), rusqlite::Error> {
+    if !has_column(conn, "graph_views", "node_ids")? {
+        return Ok(());
+    }
+    let tx = conn.unchecked_transaction()?;
+    let views: Vec<(String, String, String, String)> = tx
+        .prepare("SELECT id, node_ids, edge_ids, positions FROM graph_views")?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
+        .collect::<Result<_, _>>()?;
+
+    for (view_id, node_ids, edge_ids, positions) in views {
+        let node_ids: Vec<String> = serde_json::from_str(&node_ids).unwrap_or_default();
+        let edge_ids: Vec<String> = serde_json::from_str(&edge_ids).unwrap_or_default();
+        let positions: HashMap<String, GraphPosition> =
+            serde_json::from_str(&positions).unwrap_or_default();
+
+        for node_id in node_ids {
+            let pos = positions.get(&node_id);
+            tx.execute(
+                "INSERT OR IGNORE INTO graph_view_nodes (view_id, node_id, x, y)
+                 SELECT ?1, id, ?3, ?4 FROM graph_nodes WHERE id = ?2",
+                (&view_id, &node_id, pos.map(|p| p.x), pos.map(|p| p.y)),
+            )?;
+        }
+        for edge_id in edge_ids {
+            tx.execute(
+                "INSERT OR IGNORE INTO graph_view_edges (view_id, edge_id)
+                 SELECT ?1, id FROM graph_edges WHERE id = ?2",
+                (&view_id, &edge_id),
+            )?;
+        }
+    }
+
+    for column in [
+        "node_ids",
+        "edge_ids",
+        "positions",
+        "focus_node_id",
+        "focus_depth",
+    ] {
+        tx.execute(&format!("ALTER TABLE graph_views DROP COLUMN {column}"), [])?;
+    }
+    tx.commit()
 }
 
 pub fn ensure_campaign_settings_row_exists(conn: &Connection) -> Result<(), rusqlite::Error> {
@@ -335,4 +408,60 @@ pub fn ensure_default_game_systems_exist(conn: &Connection) -> Result<(), rusqli
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn migrates_graph_view_json_into_tables() {
+        let conn = Connection::open_in_memory().unwrap();
+        init_database(&conn).unwrap();
+        // Rimette graph_views nella forma vecchia, con un id orfano per nodi e archi.
+        conn.execute_batch(
+            r#"ALTER TABLE graph_views ADD COLUMN focus_node_id TEXT;
+             ALTER TABLE graph_views ADD COLUMN focus_depth INTEGER;
+             ALTER TABLE graph_views ADD COLUMN node_ids TEXT NOT NULL DEFAULT '[]';
+             ALTER TABLE graph_views ADD COLUMN edge_ids TEXT NOT NULL DEFAULT '[]';
+             ALTER TABLE graph_views ADD COLUMN positions TEXT NOT NULL DEFAULT '{}';
+             INSERT INTO graph_nodes (id, display_name) VALUES ('a', 'A'), ('b', 'B');
+             INSERT INTO graph_edges (id, source_node_id, target_node_id) VALUES ('e', 'a', 'b');
+             INSERT INTO graph_views (id, title, node_ids, edge_ids, positions) VALUES
+               ('v', 'V', '["a","b","gone"]', '["e","gone"]', '{"a":{"x":1.5,"y":2}}');"#,
+        )
+        .unwrap();
+
+        migrate_graph_view_json(&conn).unwrap();
+
+        let nodes: Vec<(String, Option<f64>, Option<f64>)> = conn
+            .prepare("SELECT node_id, x, y FROM graph_view_nodes ORDER BY node_id")
+            .unwrap()
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(
+            nodes,
+            vec![("a".into(), Some(1.5), Some(2.0)), ("b".into(), None, None)]
+        );
+
+        let edges: i64 = conn
+            .query_row("SELECT COUNT(*) FROM graph_view_edges", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(edges, 1);
+        assert!(!has_column(&conn, "graph_views", "node_ids").unwrap());
+
+        // Cancellare un nodo lo toglie dalla vista, insieme ai suoi archi.
+        conn.execute("DELETE FROM graph_nodes WHERE id = 'a'", [])
+            .unwrap();
+        let left: i64 = conn
+            .query_row(
+                "SELECT (SELECT COUNT(*) FROM graph_view_nodes) + (SELECT COUNT(*) FROM graph_view_edges)",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(left, 1);
+    }
 }

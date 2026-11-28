@@ -8,15 +8,6 @@ import {
   NodeType,
 } from "../types/relations";
 
-const EMPTY_VIEW = (type: GraphViewType): GraphView => ({
-  id: "",
-  title: "",
-  type,
-  nodeIds: [],
-  edgeIds: [],
-  positions: {},
-});
-
 export function useRelations() {
   const [nodes, setNodes] = useState<GraphNodeData[]>([]);
   const [edges, setEdges] = useState<GraphEdgeData[]>([]);
@@ -68,8 +59,7 @@ export function useRelations() {
 
   const createView = useCallback(
     async (title: string, type: GraphViewType) => {
-      const draft = { ...EMPTY_VIEW(type), title };
-      const id = await invokeSafe<string>("save_graph_view", { view: draft });
+      const id = await invokeSafe<string>("create_graph_view", { title, viewType: type });
       if (id === null) return null;
       await loadAll();
       setCurrentViewId(id);
@@ -133,14 +123,8 @@ export function useRelations() {
         node: { id: "", type, displayName },
       });
       if (id === null) return null;
-
       if (currentView) {
-        const updated: GraphView = {
-          ...currentView,
-          nodeIds: [...currentView.nodeIds, id],
-          positions: { ...currentView.positions, [id]: position },
-        };
-        await invokeSafe<string>("save_graph_view", { view: updated });
+        await invokeOk("add_node_to_view", { viewId: currentView.id, nodeId: id, position });
       }
 
       await loadAll();
@@ -153,14 +137,7 @@ export function useRelations() {
   const addExistingNodeToView = useCallback(
     async (nodeId: string, position: { x: number; y: number }) => {
       if (!currentView) return;
-      const updated: GraphView = {
-        ...currentView,
-        nodeIds: currentView.nodeIds.includes(nodeId)
-          ? currentView.nodeIds
-          : [...currentView.nodeIds, nodeId],
-        positions: { ...currentView.positions, [nodeId]: position },
-      };
-      await invokeSafe<string>("save_graph_view", { view: updated });
+      await invokeOk("add_node_to_view", { viewId: currentView.id, nodeId, position });
       await loadAll();
     },
     [currentView, loadAll],
@@ -178,18 +155,10 @@ export function useRelations() {
   const removeNodeFromView = useCallback(
     async (id: string) => {
       if (!currentView) return;
-      const updated: GraphView = {
-        ...currentView,
-        nodeIds: currentView.nodeIds.filter((n) => n !== id),
-        edgeIds: currentView.edgeIds.filter((eId) => {
-          const e = edges.find((edge) => edge.id === eId);
-          return e && e.sourceNodeId !== id && e.targetNodeId !== id;
-        }),
-      };
-      await invokeSafe<string>("save_graph_view", { view: updated });
+      await invokeOk("remove_node_from_view", { viewId: currentView.id, nodeId: id });
       await loadAll();
     },
-    [currentView, edges, loadAll],
+    [currentView, loadAll],
   );
 
   const promoteNode = useCallback(
@@ -212,13 +181,9 @@ export function useRelations() {
     async (edge: Omit<GraphEdgeData, "id"> & { id?: string }) => {
       const id = await invokeSafe<string>("save_graph_edge", {
         edge: { ...edge, id: edge.id ?? "" },
+        viewId: currentView?.id ?? null,
       });
       if (id === null) return null;
-
-      if (currentView && !currentView.edgeIds.includes(id)) {
-        const updated: GraphView = { ...currentView, edgeIds: [...currentView.edgeIds, id] };
-        await invokeSafe<string>("save_graph_view", { view: updated });
-      }
 
       await loadAll();
       return id;
