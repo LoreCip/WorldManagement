@@ -114,6 +114,16 @@ input[type="number"] {
   appearance: textfield;
 }
 
+/* I campi dei PDF (react-pdf) ricevono anche lo stile base degli input qui sopra:
+   il padding toglieva tutto lo spazio ai campi piccoli (livello, dadi vita) e il
+   fondo scuro rendeva illeggibile il testo nero. */
+.annotationLayer :is(input, select) {
+  padding: 0;
+  border-radius: 0;
+  font-weight: normal;
+  background-color: transparent;
+}
+
 /* Nasconde le etichette secondarie (es. testo del bottone "indietro") sotto
    i 900px di larghezza. Era iniettata solo da MapView.tsx: qui si applica
    in tutte le viste che usano la classe (ViewHeader, MapHeader, PortalControls). */
