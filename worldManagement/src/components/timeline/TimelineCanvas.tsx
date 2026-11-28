@@ -1,14 +1,16 @@
-import React, { useRef, useState, useCallback, useMemo } from "react";
+import React, { useRef, useState, useMemo } from "react";
 import { TimelineEventListItem, TimelineEra } from "../../types/timeline";
 import { computeNiceTicks, formatTimeValue, formatDuration } from "../../utils/timeConversion";
 import { colors, fonts, radii } from "../theme/theme";
 import { useLocalization } from "../../context/LocalizationContext";
 import { SCREEN_MARGIN, SelectedAnchor, placeBalloon } from "./balloonLayout";
-import { TimelineViewport, clampZoom } from "./viewport";
+import { Gap, TimelineViewport, makeScale, zoomAt } from "./timeScale";
 
 interface TimelineCanvasProps {
   events: TimelineEventListItem[];
   eras?: TimelineEra[];
+  /** Vuoti lunghi disegnati compressi (asse spezzato). */
+  gaps: Gap[];
   todayValue?: number | null;
   selectedId?: string | null;
   onSelectEvent: (id: string) => void;
@@ -24,15 +26,19 @@ interface TimelineCanvasProps {
   renderBalloon?: (anchor: SelectedAnchor) => React.ReactNode;
 }
 
-const CLUSTER_THRESHOLD_PX = 26;
-const MAX_POINT_LANES = 5;
+const LABEL_FONT = 14;
+const LABEL_MAX_CHARS = 34;
+const MARKER_R = 7;
 
-const POINT_LANE_STEP = 46;
-const POINT_LANE_BASE = 26;
+const POINT_LANE_STEP = 44;
+const POINT_LANE_BASE = 34;
+const POINT_LABEL_GAP_PX = 12;
+// Eventi che non trovano corsia e distano meno di cosi finiscono nello stesso "+N".
+const OVERFLOW_MERGE_PX = 40;
 
-const BAR_HEIGHT = 12;
-const BAR_LANE_STEP = 40;
-const BAR_LANE_BASE = 24;
+const BAR_HEIGHT = 16;
+const BAR_LANE_STEP = 48;
+const BAR_LANE_BASE = 28;
 const BAR_MIN_GAP_PX = 6;
 
 const LABEL_EDGE_MARGIN = 60;
@@ -46,7 +52,10 @@ interface Cluster {
   items: TimelineEventListItem[];
 }
 
-const eventLabel = (ev: TimelineEventListItem, maxLen: number) =>
+// Larghezza stimata di un testo (la stessa usata per lo sfondo di TextChip).
+const textWidth = (text: string, fontSize: number) => text.length * (fontSize * 0.56) + 12;
+
+const eventLabel = (ev: TimelineEventListItem, maxLen = LABEL_MAX_CHARS) =>
   `${ev.category_icon ? ev.category_icon + " " : ""}${
     ev.title.length > maxLen ? ev.title.slice(0, maxLen - 2) + "…" : ev.title
   }`;
@@ -59,6 +68,37 @@ function barGeometry(x1: number, x2: number, lane: number, axisY: number, width:
   const visibleX2 = Math.min(x2, width - LABEL_EDGE_MARGIN);
   const labelX = visibleX2 > visibleX1 ? (visibleX1 + visibleX2) / 2 : (x1 + x2) / 2;
   return { barBottom, barTop: barBottom - BAR_HEIGHT, labelX };
+}
+
+interface PlacedPoint {
+  event: TimelineEventListItem;
+  x: number;
+  lane: number;
+}
+
+// Eventi puntuali in corsie sotto l'asse: ognuno va nella prima corsia in cui la
+// sua etichetta non tocca quella precedente. Chi non trova posto finisce in un "+N".
+function layoutPoints(
+  events: TimelineEventListItem[],
+  valueToX: (v: number) => number,
+  laneCount: number,
+) {
+  const laneEnd: number[] = Array(laneCount).fill(-Infinity);
+  const placed: PlacedPoint[] = [];
+  const overflow: Cluster[] = [];
+  for (const event of [...events].sort((a, b) => a.time_value - b.time_value)) {
+    const x = valueToX(event.time_value);
+    const lane = laneEnd.findIndex((end) => end + POINT_LABEL_GAP_PX <= x);
+    if (lane !== -1) {
+      laneEnd[lane] = x + MARKER_R * 2 + textWidth(eventLabel(event), LABEL_FONT);
+      placed.push({ event, x, lane });
+      continue;
+    }
+    const last = overflow[overflow.length - 1];
+    if (last && x - last.x < OVERFLOW_MERGE_PX) last.items.push(event);
+    else overflow.push({ x, items: [event] });
+  }
+  return { placed, overflow };
 }
 
 interface LanedBar {
@@ -76,8 +116,8 @@ const TextChip: React.FC<{
   fontWeight: number;
   fontSize?: number;
   anchor?: "middle" | "start";
-}> = ({ x, y, text, color, fontWeight, fontSize = 12, anchor = "middle" }) => {
-  const approxWidth = text.length * (fontSize * 0.56) + 12;
+}> = ({ x, y, text, color, fontWeight, fontSize = LABEL_FONT, anchor = "middle" }) => {
+  const approxWidth = textWidth(text, fontSize);
   const rectX = anchor === "middle" ? x - approxWidth / 2 : x - 4;
   return (
     <g>
@@ -108,6 +148,7 @@ const TextChip: React.FC<{
 export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
   events,
   eras,
+  gaps,
   todayValue,
   selectedId,
   onSelectEvent,
@@ -131,50 +172,17 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
   const dragStartCenter = useRef(0);
   const didDrag = useRef(false);
 
-  const valueToX = useCallback(
-    (value: number) => width / 2 + (value - centerValue) * pixelsPerDay,
-    [width, centerValue, pixelsPerDay],
-  );
-  const xToValue = useCallback(
-    (x: number) => centerValue + (x - width / 2) / pixelsPerDay,
-    [width, centerValue, pixelsPerDay],
-  );
+  const scale = useMemo(() => makeScale(gaps, viewport, width), [gaps, viewport, width]);
+  const { valueToX, xToValue } = scale;
 
-  const minValue = xToValue(0);
-  const maxValue = xToValue(width);
-
+  // Tacche solo sui tratti non compressi; il passo dipende dallo zoom reale.
   const ticks = useMemo(
-    () => computeNiceTicks(minValue, maxValue, width),
-    [minValue, maxValue, width],
+    () => computeNiceTicks(scale.segments(), width / pixelsPerDay, width),
+    [scale, width, pixelsPerDay],
   );
-
-  const tickStep = ticks.length >= 2 ? ticks[1].value - ticks[0].value : Infinity;
-  const isDayResolution = tickStep <= 1;
-
-  const axisY = Math.max(120, height / 2);
 
   const pointEvents = useMemo(() => events.filter((e) => !e.end_time_value), [events]);
   const barEvents = useMemo(() => events.filter((e) => !!e.end_time_value), [events]);
-
-  const clusters = useMemo<Cluster[]>(() => {
-    const sorted = [...pointEvents].sort((a, b) => a.time_value - b.time_value);
-    const groups: TimelineEventListItem[][] = [];
-    for (const ev of sorted) {
-      const last = groups[groups.length - 1];
-      if (
-        last &&
-        valueToX(ev.time_value) - valueToX(last[last.length - 1].time_value) < CLUSTER_THRESHOLD_PX
-      ) {
-        last.push(ev);
-      } else {
-        groups.push([ev]);
-      }
-    }
-    return groups.map((items) => ({
-      items,
-      x: items.reduce((sum, e) => sum + valueToX(e.time_value), 0) / items.length,
-    }));
-  }, [pointEvents, valueToX]);
 
   const lanedBars = useMemo<LanedBar[]>(() => {
     const sorted = [...barEvents].sort((a, b) => a.time_value - b.time_value);
@@ -196,6 +204,32 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
     return result;
   }, [barEvents, valueToX]);
 
+  // L'asse sta appena sotto le corsie delle barre: il resto dell'altezza va agli eventi puntuali.
+  const barLaneCount = lanedBars.reduce((max, b) => Math.max(max, b.lane + 1), 0);
+  const axisY = clamp(BAR_LANE_BASE + barLaneCount * BAR_LANE_STEP + 40, 120, height / 2);
+  const laneY = (lane: number) => axisY + POINT_LANE_BASE + lane * POINT_LANE_STEP;
+  // Una corsia resta per i "+N"; 40px in fondo per la nota.
+  const laneCount = Math.max(
+    1,
+    Math.floor((height - 40 - axisY - POINT_LANE_BASE) / POINT_LANE_STEP),
+  );
+
+  const stem = (x: number, markerY: number, isSelected = false) => (
+    <line
+      x1={x}
+      y1={axisY}
+      x2={x}
+      y2={markerY}
+      stroke={isSelected ? colors.gold : `${colors.gold}55`}
+      strokeWidth={isSelected ? 2 : 1.2}
+    />
+  );
+
+  const { placed, overflow } = useMemo(
+    () => layoutPoints(pointEvents, valueToX, laneCount),
+    [pointEvents, valueToX, laneCount],
+  );
+
   // Posizione locale del marker selezionato (coordinate SVG), con un lato "preferito"
   // in base al tipo di elemento — usato solo come punto di partenza.
   const selectedLocalAnchor = useMemo<{
@@ -212,21 +246,14 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
       return { x: labelX, y: barTop, preferredSide: "above" };
     }
 
-    for (const cluster of clusters) {
-      const idx = cluster.items.findIndex((e) => e.id === selectedId);
-      if (idx === -1) continue;
-      if (cluster.x < -100 || cluster.x > width + 100) return null;
-      // Stessa corsia in cui e disegnato il marker (o il "+N" se in overflow).
-      const lane = isDayResolution ? Math.min(idx, MAX_POINT_LANES) : 0;
-      return {
-        x: cluster.x,
-        y: axisY + POINT_LANE_BASE + lane * POINT_LANE_STEP,
-        preferredSide: "below",
-      };
-    }
-
-    return null;
-  }, [selectedId, clusters, lanedBars, axisY, width, isDayResolution]);
+    // Il marker dell'evento, o il "+N" che lo contiene.
+    const point = placed.find((p) => p.event.id === selectedId);
+    const hidden = overflow.find((c) => c.items.some((e) => e.id === selectedId));
+    const x = point?.x ?? hidden?.x;
+    if (x === undefined || x < -100 || x > width + 100) return null;
+    const lane = point ? point.lane : laneCount;
+    return { x, y: axisY + POINT_LANE_BASE + lane * POINT_LANE_STEP, preferredSide: "below" };
+  }, [selectedId, placed, overflow, lanedBars, axisY, laneCount, width]);
 
   const balloonAnchor = selectedLocalAnchor
     ? placeBalloon(
@@ -242,16 +269,9 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
 
   const handleWheel = (e: React.WheelEvent) => {
     e.preventDefault();
-    const zoomFactor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
     const rect = containerRef.current?.getBoundingClientRect();
     const mouseX = e.clientX - (rect?.left ?? 0);
-    const valueAtMouse = xToValue(mouseX);
-
-    const newPixelsPerDay = clampZoom(pixelsPerDay * zoomFactor);
-    onViewportChange({
-      center: valueAtMouse - (mouseX - width / 2) / newPixelsPerDay,
-      pixelsPerDay: newPixelsPerDay,
-    });
+    onViewportChange(zoomAt(gaps, viewport, width, mouseX, e.deltaY < 0 ? 1.15 : 1 / 1.15));
   };
 
   const handleMouseDown = (e: React.MouseEvent) => {
@@ -266,7 +286,7 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
     if (!isPanning) return;
     const deltaX = e.clientX - dragStartX.current;
     if (Math.abs(deltaX) > 3) didDrag.current = true;
-    onViewportChange({ center: dragStartCenter.current - deltaX / pixelsPerDay, pixelsPerDay });
+    onViewportChange(scale.panFrom(dragStartCenter.current, deltaX));
   };
 
   const endDrag = () => setIsPanning(false);
@@ -327,7 +347,7 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
                   x={labelX}
                   y={18}
                   fill={era.color}
-                  fontSize={11}
+                  fontSize={13}
                   fontWeight={600}
                   fontFamily={fonts.body}
                   textAnchor="middle"
@@ -340,6 +360,47 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
           })}
 
           <line x1={0} y1={axisY} x2={width} y2={axisY} stroke={colors.border} strokeWidth={2} />
+
+          {/* Interruzioni: i vuoti lunghi sono compressi in una banda fissa */}
+          {scale.gaps.map((g) => {
+            const x1 = valueToX(g.start);
+            const x2 = valueToX(g.end);
+            if (x2 < 0 || x1 > width) return null;
+            const mid = (x1 + x2) / 2;
+            const slash = (x: number) => (
+              <line
+                x1={x - 5}
+                y1={axisY + 9}
+                x2={x + 5}
+                y2={axisY - 9}
+                stroke={colors.textFaint}
+                strokeWidth={2}
+              />
+            );
+            return (
+              <g key={g.start} pointerEvents="none">
+                <rect
+                  x={x1}
+                  y={0}
+                  width={x2 - x1}
+                  height={height}
+                  fill={colors.bgPanel}
+                  opacity={0.55}
+                />
+                <rect x={mid - 9} y={axisY - 3} width={18} height={6} fill={colors.bgVoid} />
+                {slash(mid - 6)}
+                {slash(mid + 6)}
+                <TextChip
+                  x={mid}
+                  y={axisY + 30}
+                  text={`≈ ${formatDuration(g.start, g.end, "year")}`}
+                  color={colors.textSecondary}
+                  fontWeight={600}
+                  fontSize={12}
+                />
+              </g>
+            );
+          })}
 
           {/* Marcatore "oggi della campagna" */}
           {todayValue != null &&
@@ -399,7 +460,7 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
                   x={x}
                   y={axisY + 24}
                   fill={colors.textFaint}
-                  fontSize={11}
+                  fontSize={13}
                   fontFamily={fonts.body}
                   textAnchor="middle"
                 >
@@ -449,7 +510,7 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
                 <TextChip
                   x={labelX}
                   y={barTop - 8}
-                  text={eventLabel(ev, 26)}
+                  text={eventLabel(ev)}
                   color={isSelected ? colors.gold : colors.textSecondary}
                   fontWeight={isSelected ? 700 : 500}
                 />
@@ -460,126 +521,97 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
                     text={formatDuration(ev.time_value, ev.end_time_value!, ev.precision)}
                     color={colors.textFaint}
                     fontWeight={400}
-                    fontSize={10}
+                    fontSize={12}
                   />
                 )}
               </g>
             );
           })}
 
-          {/* Eventi puntuali — sempre SOTTO l'asse */}
-          {clusters.map((cluster) => {
-            if (cluster.x < -80 || cluster.x > width + 80) return null;
-
-            // Zoom troppo basso per separare eventi vicini: un unico marker col
-            // conteggio. Altrimenti una corsia per evento, fino a MAX_POINT_LANES,
-            // e un marker "+N" per quelli che non ci stanno.
-            const collapsed = cluster.items.length > 1 && !isDayResolution;
-            const visibleItems = collapsed ? [] : cluster.items.slice(0, MAX_POINT_LANES);
-            const hiddenCount = cluster.items.length - visibleItems.length;
-            const laneY = (lane: number) => axisY + POINT_LANE_BASE + lane * POINT_LANE_STEP;
-            const stem = (markerY: number, isSelected = false) => (
-              <line
-                x1={cluster.x}
-                y1={axisY}
-                x2={cluster.x}
-                y2={markerY}
-                stroke={isSelected ? colors.gold : `${colors.gold}55`}
-                strokeWidth={isSelected ? 2 : 1.2}
-              />
-            );
+          {/* Eventi puntuali — sempre SOTTO l'asse, una corsia per etichetta */}
+          {placed.map(({ event: ev, x, lane }) => {
+            if (x < -80 || x > width + 80) return null;
+            const markerY = laneY(lane);
+            const isSelected = ev.id === selectedId;
+            const isHovered = hoveredId === ev.id;
+            const color = ev.category_color ?? colors.gold;
 
             return (
-              <g key={cluster.items[0].id}>
-                {visibleItems.map((ev, laneIdx) => {
-                  const markerY = laneY(laneIdx);
-                  const isSelected = ev.id === selectedId;
-                  const isHovered = hoveredId === ev.id;
-                  const color = ev.category_color ?? colors.gold;
-
-                  return (
-                    <g
-                      key={ev.id}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onSelectEvent(ev.id);
-                      }}
-                      onMouseEnter={() => setHoveredId(ev.id)}
-                      onMouseLeave={() => setHoveredId(null)}
-                      style={{ cursor: "pointer" }}
-                    >
-                      {stem(markerY, isSelected)}
-                      <circle
-                        cx={cluster.x}
-                        cy={markerY}
-                        r={isSelected || isHovered ? 7 : 5.5}
-                        fill={isSelected ? color : colors.bgPanelRaised}
-                        stroke={color}
-                        strokeWidth={isSelected ? 0 : 1.8}
-                      />
-                      <TextChip
-                        x={cluster.x + 14}
-                        y={markerY + 4}
-                        text={eventLabel(ev, 22)}
-                        color={isSelected ? colors.gold : colors.textSecondary}
-                        fontWeight={isSelected ? 700 : 500}
-                        anchor="start"
-                      />
-                      {isHovered && !isSelected && (
-                        <TextChip
-                          x={cluster.x + 14}
-                          y={markerY + 20}
-                          text={formatTimeValue(ev.time_value, ev.precision)}
-                          color={colors.textFaint}
-                          fontWeight={400}
-                          fontSize={10}
-                          anchor="start"
-                        />
-                      )}
-                    </g>
-                  );
-                })}
-
-                {hiddenCount > 0 && (
-                  <g
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setOpenOverflow(openOverflow === cluster ? null : cluster);
-                    }}
-                    style={{ cursor: "pointer" }}
-                  >
-                    {stem(laneY(visibleItems.length))}
-                    <circle
-                      cx={cluster.x}
-                      cy={laneY(visibleItems.length)}
-                      r={collapsed ? 11 : 10}
-                      fill={colors.bgPanelRaised}
-                      stroke={colors.gold}
-                      strokeWidth={2}
-                    />
-                    <text
-                      x={cluster.x}
-                      y={laneY(visibleItems.length) + 4}
-                      fill={colors.gold}
-                      fontSize={11}
-                      fontWeight={700}
-                      fontFamily={fonts.body}
-                      textAnchor="middle"
-                    >
-                      {collapsed ? hiddenCount : `+${hiddenCount}`}
-                    </text>
-                    {collapsed && (
-                      <TextChip
-                        x={cluster.x + 16}
-                        y={laneY(0) + 4}
-                        text={t("timeline.canvas.closeEvents", { count: hiddenCount })}
-                        color={colors.textSecondary}
-                        fontWeight={500}
-                        anchor="start"
-                      />
-                    )}
-                  </g>
+              <g
+                key={ev.id}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSelectEvent(ev.id);
+                }}
+                onMouseEnter={() => setHoveredId(ev.id)}
+                onMouseLeave={() => setHoveredId(null)}
+                style={{ cursor: "pointer" }}
+              >
+                {stem(x, markerY, isSelected)}
+                <circle
+                  cx={x}
+                  cy={markerY}
+                  r={isSelected || isHovered ? MARKER_R + 2 : MARKER_R}
+                  fill={isSelected ? color : colors.bgPanelRaised}
+                  stroke={color}
+                  strokeWidth={isSelected ? 0 : 2}
+                />
+                <TextChip
+                  x={x + MARKER_R * 2}
+                  y={markerY + 5}
+                  text={eventLabel(ev)}
+                  color={isSelected ? colors.gold : colors.textPrimary}
+                  fontWeight={isSelected ? 700 : 500}
+                  anchor="start"
+                />
+                {isHovered && !isSelected && (
+                  <TextChip
+                    x={x + MARKER_R * 2}
+                    y={markerY + 24}
+                    text={formatTimeValue(ev.time_value, ev.precision)}
+                    color={colors.textFaint}
+                    fontWeight={400}
+                    fontSize={12}
+                    anchor="start"
+                  />
                 )}
+              </g>
+            );
+          })}
+
+          {/* Eventi senza corsia libera: un "+N" che apre l'elenco */}
+          {overflow.map((cluster) => {
+            if (cluster.x < -80 || cluster.x > width + 80) return null;
+            const y = laneY(laneCount);
+            return (
+              <g
+                key={cluster.items[0].id}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setOpenOverflow(openOverflow === cluster ? null : cluster);
+                }}
+                style={{ cursor: "pointer" }}
+              >
+                {stem(cluster.x, y)}
+                <circle
+                  cx={cluster.x}
+                  cy={y}
+                  r={12}
+                  fill={colors.bgPanelRaised}
+                  stroke={colors.gold}
+                  strokeWidth={2}
+                />
+                <text
+                  x={cluster.x}
+                  y={y + 4}
+                  fill={colors.gold}
+                  fontSize={12}
+                  fontWeight={700}
+                  fontFamily={fonts.body}
+                  textAnchor="middle"
+                >
+                  +{cluster.items.length}
+                </text>
               </g>
             );
           })}

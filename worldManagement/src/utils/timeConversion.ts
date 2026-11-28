@@ -90,14 +90,16 @@ export interface TickInfo {
   label: string;
 }
 
+/** Tacche "pulite" sui tratti visibili dell'asse (in giorni reali). Il passo e unico,
+ *  scelto su quanti giorni stanno in `pixelWidth` (fuori dai vuoti la scala e reale). */
 export function computeNiceTicks(
-  minValue: number,
-  maxValue: number,
+  segments: [number, number][],
+  visibleDays: number,
   pixelWidth: number,
   minPixelsBetweenTicks = 90,
   calendar: CalendarConfig = DEFAULT_CALENDAR,
 ): TickInfo[] {
-  const range = Math.max(1, maxValue - minValue);
+  const range = Math.max(1, visibleDays);
   const maxTicks = Math.max(2, Math.floor(pixelWidth / minPixelsBetweenTicks));
 
   let step = TICK_STEPS_DAYS[TICK_STEPS_DAYS.length - 1];
@@ -109,9 +111,10 @@ export function computeNiceTicks(
   }
 
   const ticks: TickInfo[] = [];
-  const start = Math.floor(minValue / step) * step;
-  for (let v = start; v <= maxValue + step; v += step) {
-    ticks.push({ value: v, label: tickLabel(v, step, calendar) });
+  for (const [min, max] of segments) {
+    for (let v = Math.ceil(min / step) * step; v <= max; v += step) {
+      ticks.push({ value: v, label: tickLabel(v, step, calendar) });
+    }
   }
   return ticks;
 }

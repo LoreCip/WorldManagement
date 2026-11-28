@@ -1,7 +1,7 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useTimeline } from "../hooks/useTimeline";
 import { TimelineCanvas } from "../components/timeline/TimelineCanvas";
-import { TimelineViewport, clampZoom, fitEvents } from "../components/timeline/viewport";
+import { TimelineViewport, clampZoom, findGaps, fitEvents } from "../components/timeline/timeScale";
 import { TimelineMinimap } from "../components/timeline/TimelineMinimap";
 import { TimelineHeader } from "../components/timeline/TimelineHeader";
 import { TimelineEventBalloon } from "../components/timeline/TimelineEventBalloon";
@@ -67,8 +67,20 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
     return () => observer.disconnect();
   }, []);
 
+  // Vuoti lunghi da comprimere: tra le date di eventi, ere e "oggi".
+  const todayValue = campaignSettings.current_date_value;
+  const gaps = useMemo(
+    () =>
+      findGaps([
+        ...visibleEvents.flatMap((e) => [e.time_value, e.end_time_value ?? e.time_value]),
+        ...eras.flatMap((e) => [e.start_value, e.end_value]),
+        ...(todayValue != null ? [todayValue] : []),
+      ]),
+    [visibleEvents, eras, todayValue],
+  );
+
   const fitAll = () => {
-    const fitted = fitEvents(visibleEvents, size.width);
+    const fitted = fitEvents(visibleEvents, gaps, size.width);
     if (fitted) setViewport(fitted);
   };
   const zoomBy = (factor: number) =>
@@ -77,11 +89,11 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
   // Al primo caricamento inquadra tutti gli eventi.
   useEffect(() => {
     if (hasFramedOnce.current || size.width === 0) return;
-    const fitted = fitEvents(visibleEvents, size.width);
+    const fitted = fitEvents(visibleEvents, gaps, size.width);
     if (!fitted) return;
     setViewport(fitted);
     hasFramedOnce.current = true;
-  }, [visibleEvents, size.width]);
+  }, [visibleEvents, gaps, size.width]);
 
   const handleCreateEvent = (value: number, x: number, y: number) => {
     handleNewEvent(value);
@@ -118,7 +130,8 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
         <TimelineCanvas
           events={visibleEvents}
           eras={eras}
-          todayValue={campaignSettings.current_date_value}
+          gaps={gaps}
+          todayValue={todayValue}
           selectedId={isModalOpen ? currentEvent.id || null : null}
           onSelectEvent={handleSelectEvent}
           onCreateEvent={handleCreateEvent}
@@ -153,8 +166,8 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
         events={visibleEvents}
         viewport={viewport}
         width={size.width}
+        gaps={gaps}
         onJumpTo={(center) => setViewport((v) => ({ ...v, center }))}
-        onPanBy={(delta) => setViewport((v) => ({ ...v, center: v.center + delta }))}
         onShowAll={fitAll}
       />
 

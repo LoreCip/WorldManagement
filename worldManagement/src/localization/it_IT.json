@@ -228,7 +228,6 @@
     },
     "canvas": {
       "today": "OGGI",
-      "closeEvents": "{{count}} eventi ravvicinati",
       "footnote": "Rotella per zoomare · trascina per scorrere · doppio clic per aggiungere un evento"
     },
     "category": {
