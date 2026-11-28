@@ -388,8 +388,6 @@
       "descriptionLabel": "Descrizione (opzionale)",
       "descriptionPlaceholder": "Aggiungi qualche dettaglio su questo legame…",
       "descriptionHint": "Visibile passando il mouse sull'etichetta dell'arco nel canvas.",
-      "conflictMessage": "Esiste già un collegamento tra questi due nodi ({{type}}). Non sono ammessi due archi diversi tra la stessa coppia: modifica quello esistente invece di crearne uno nuovo.",
-      "editConflicting": "Modifica il collegamento esistente →",
       "deleteTooltip": "Elimina l'arco definitivamente dal grafo"
     },
     "quickNode": {

@@ -633,15 +633,6 @@ const RelationsCanvas: React.FC<RelationsViewProps> = ({
                 onSave={handleSaveEdge}
                 onDelete={pendingEdge.edgeId ? handleDeleteEdge : undefined}
                 onDraftChange={pendingEdge.edgeId ? undefined : setDraftEdgePreview}
-                conflictingEdge={
-                  !pendingEdge.edgeId
-                    ? findEdgeBetween(pendingEdge.sourceNodeId, pendingEdge.targetNodeId)
-                    : undefined
-                }
-                onEditConflicting={(edgeId) => {
-                  const conflict = allEdges.find((e) => e.id === edgeId);
-                  if (conflict) editEdge(conflict);
-                }}
               />
             )}
           </div>

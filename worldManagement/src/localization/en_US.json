@@ -388,8 +388,6 @@
       "descriptionLabel": "Description (optional)",
       "descriptionPlaceholder": "Add some detail about this bond…",
       "descriptionHint": "Visible by hovering over the edge's label on the canvas.",
-      "conflictMessage": "A connection already exists between these two nodes ({{type}}). Two different edges between the same pair aren't allowed: edit the existing one instead of creating a new one.",
-      "editConflicting": "Edit the existing connection →",
       "deleteTooltip": "Permanently delete the edge from the graph"
     },
     "quickNode": {

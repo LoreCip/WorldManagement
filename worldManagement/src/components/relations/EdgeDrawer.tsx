@@ -13,11 +13,6 @@ interface EdgeDrawerProps {
   onClose: () => void;
   onSave: (edge: Omit<GraphEdgeData, "id"> & { id?: string }) => void;
   onDelete?: (id: string) => void;
-  /** Arco già esistente tra questi due nodi (in qualunque direzione). Se presente
-   *  e stiamo creando un arco nuovo (edge.id assente), il salvataggio viene bloccato:
-   *  non sono ammessi collegamenti bidirezionali/duplicati tra la stessa coppia di nodi. */
-  conflictingEdge?: GraphEdgeData;
-  onEditConflicting?: (edgeId: string) => void;
   /** Chiamato ad ogni modifica dei campi, prima del salvataggio: permette al
    *  canvas di mostrare un'anteprima live dell'arco invece di farlo sparire
    *  mentre il drawer è aperto. */
@@ -38,8 +33,6 @@ export const EdgeDrawer: React.FC<EdgeDrawerProps> = ({
   onClose,
   onSave,
   onDelete,
-  conflictingEdge,
-  onEditConflicting,
   onDraftChange,
 }) => {
   const { t } = useLocalization();
@@ -59,7 +52,6 @@ export const EdgeDrawer: React.FC<EdgeDrawerProps> = ({
 
   const sourceName = nodesById[edge.sourceNodeId]?.displayName ?? "?";
   const targetName = nodesById[edge.targetNodeId]?.displayName ?? "?";
-  const isBlocked = !edge.id && !!conflictingEdge;
 
   const handleSave = () => {
     onSave({
@@ -114,41 +106,6 @@ export const EdgeDrawer: React.FC<EdgeDrawerProps> = ({
         {sourceName} → {targetName}
       </div>
 
-      {isBlocked && (
-        <div
-          style={{
-            fontSize: "0.76rem",
-            color: colors.crimsonBright,
-            backgroundColor: colors.crimsonWash,
-            border: `1px solid ${colors.crimson}55`,
-            borderRadius: radii.sm,
-            padding: "0.55rem 0.65rem",
-            lineHeight: 1.4,
-          }}
-        >
-          {t("relations.edgeDrawer.conflictMessage", {
-            type: t(`relations.relationTypes.${conflictingEdge!.type}`),
-          })}
-          {onEditConflicting && (
-            <button
-              onClick={() => onEditConflicting(conflictingEdge!.id)}
-              style={{
-                display: "block",
-                marginTop: "0.5rem",
-                background: "none",
-                border: "none",
-                color: colors.crimsonBright,
-                textDecoration: "underline",
-                cursor: "pointer",
-                padding: 0,
-                fontSize: "0.76rem",
-              }}
-            >
-              {t("relations.edgeDrawer.editConflicting")}
-            </button>
-          )}
-        </div>
-      )}
 
       <div>
         <label style={fieldLabelStyle}>{t("relations.edgeDrawer.typeLabel")}</label>
@@ -221,7 +178,7 @@ export const EdgeDrawer: React.FC<EdgeDrawerProps> = ({
       </label>
 
       <div style={{ display: "flex", gap: "0.5rem", marginTop: "0.3rem" }}>
-        <Button variant="primary" onClick={handleSave} disabled={isBlocked} style={{ flex: 1 }}>
+        <Button variant="primary" onClick={handleSave} style={{ flex: 1 }}>
           {t("common.save")}
         </Button>
         {edge.id && onDelete && (

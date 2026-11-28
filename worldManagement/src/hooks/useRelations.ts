@@ -24,8 +24,9 @@ export function useRelations() {
   const [currentViewId, setCurrentViewId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
+  // isLoading parte true e scende una volta sola: rimetterlo a true a ogni
+  // ricarica smonterebbe il canvas (perdendo zoom/posizione) dopo ogni salvataggio.
   const loadAll = useCallback(async () => {
-    setIsLoading(true);
     const [n, e, v] = await Promise.all([
       invokeSafe<GraphNodeData[]>("get_all_graph_nodes"),
       invokeSafe<GraphEdgeData[]>("get_all_graph_edges"),
