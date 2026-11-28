@@ -80,7 +80,9 @@
       "searchPlaceholder": "Cerca nell'ambientazione…",
       "noResults": "Nessuna voce corrisponde alla ricerca.",
       "noSnippet": "Nessun contenuto…",
-      "manageCategories": "Categorie"
+      "manageCategories": "Categorie",
+      "filterTags": "Filtra tag…",
+      "moreTags": "+{{count}} altri"
     },
     "hook": {
       "deleteArticleConfirm": "Sei sicuro di voler eliminare questa voce?",

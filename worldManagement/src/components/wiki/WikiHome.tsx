@@ -24,6 +24,9 @@ interface WikiHomeProps {
   onNewArticle: () => void;
 }
 
+// Tag mostrati senza filtro: oltre si cerca col campo "Filtra tag".
+const TAG_LIMIT = 12;
+
 const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "base" });
 
 // Indice del compendio: ricerca testuale, filtro per tag (un articolo deve
@@ -44,13 +47,26 @@ export const WikiHome: React.FC<WikiHomeProps> = ({
 }) => {
   const { t } = useLocalization();
   const [showCategoryManager, setShowCategoryManager] = useState(false);
+  const [tagFilter, setTagFilter] = useState("");
 
   // Tag presenti negli articoli trovati dalla ricerca, con quanti articoli li usano.
   const tagCounts = useMemo(() => {
     const counts = new Map<string, number>();
     articles.forEach((a) => a.tags.forEach((tag) => counts.set(tag, (counts.get(tag) ?? 0) + 1)));
-    return [...counts].sort(([a], [b]) => byName(a, b));
+    return counts;
   }, [articles]);
+
+  // Chip visibili: i tag selezionati sempre (anche se la ricerca li ha esclusi, cosi
+  // si possono togliere), poi i piu usati tra quelli che corrispondono al filtro.
+  const q = tagFilter.trim().toLowerCase();
+  const matching = [...tagCounts]
+    .filter(([tag]) => !selectedTags.includes(tag) && tag.includes(q))
+    .sort(([a, ca], [b, cb]) => cb - ca || byName(a, b));
+  const visibleTags: [string, number][] = [
+    ...selectedTags.map((tag): [string, number] => [tag, tagCounts.get(tag) ?? 0]),
+    ...matching.slice(0, TAG_LIMIT),
+  ];
+  const hiddenTagCount = matching.length - Math.min(matching.length, TAG_LIMIT);
 
   const groups = useMemo(() => {
     const filtered = articles.filter((a) => selectedTags.every((tag) => a.tags.includes(tag)));
@@ -101,7 +117,7 @@ export const WikiHome: React.FC<WikiHomeProps> = ({
             placeholder={t("wiki.home.searchPlaceholder")}
           />
 
-          {tagCounts.length > 0 && (
+          {(tagCounts.size > 0 || selectedTags.length > 0) && (
             <div
               style={{
                 display: "flex",
@@ -111,7 +127,17 @@ export const WikiHome: React.FC<WikiHomeProps> = ({
                 marginBottom: "1.4rem",
               }}
             >
-              {tagCounts.map(([tag, count]) => (
+              {tagCounts.size > TAG_LIMIT && (
+                <input
+                  type="text"
+                  value={tagFilter}
+                  onChange={(e) => setTagFilter(e.target.value)}
+                  placeholder={t("wiki.home.filterTags")}
+                  className="underline-input"
+                  style={{ width: "9rem", padding: "0.25rem 0.2rem", fontSize: "0.8rem" }}
+                />
+              )}
+              {visibleTags.map(([tag, count]) => (
                 <Button
                   key={tag}
                   variant="ghost"
@@ -123,6 +149,11 @@ export const WikiHome: React.FC<WikiHomeProps> = ({
                   #{tag} <span style={{ color: colors.textFaint }}>{count}</span>
                 </Button>
               ))}
+              {hiddenTagCount > 0 && (
+                <span style={{ fontSize: "0.78rem", color: colors.textFaint }}>
+                  {t("wiki.home.moreTags", { count: hiddenTagCount })}
+                </span>
+              )}
               {selectedTags.length > 0 && (
                 <Button variant="secondary" size="sm" pill onClick={() => onSelectedTagsChange([])}>
                   {t("wiki.home.clearTags")}

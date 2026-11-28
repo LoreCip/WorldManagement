@@ -80,7 +80,9 @@
       "searchPlaceholder": "Search the world…",
       "noResults": "No entries match your search.",
       "noSnippet": "No content…",
-      "manageCategories": "Categories"
+      "manageCategories": "Categories",
+      "filterTags": "Filter tags…",
+      "moreTags": "+{{count}} more"
     },
     "hook": {
       "deleteArticleConfirm": "Are you sure you want to delete this entry?",
