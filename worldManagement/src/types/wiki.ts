@@ -1,10 +1,18 @@
 import { ArticleId } from "./core";
-import { CategoryKey } from "../components/theme/theme";
 
 export interface ArticleMeta {
   id: ArticleId;
   title: string;
-  category: CategoryKey;
+  /** Nome di una WikiCategory. */
+  category: string;
+}
+
+export interface WikiCategory {
+  name: string;
+  /** #rrggbb */
+  color: string;
+  /** Articoli che la usano: eliminabile solo se 0. */
+  count: number;
 }
 
 export interface ArticleItem extends ArticleMeta {

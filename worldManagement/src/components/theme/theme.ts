@@ -73,17 +73,9 @@ export const inputStyle: CSSProperties = {
   fontSize: "0.88rem",
 };
 
-export type CategoryKey = "Lore" | "Personaggio" | "Luogo" | "Fazione";
-
-export const categories: Record<CategoryKey, { color: string }> = {
-  Lore: { color: colors.gold },
-  Personaggio: { color: colors.crimson },
-  Luogo: { color: colors.verdigris },
-  Fazione: { color: colors.indigo },
-};
-
-export function getCategoryColor(category?: string): string {
-  return categories[category as CategoryKey]?.color ?? colors.gold;
+/** Colore della categoria wiki `name` (oro se non e tra quelle caricate). */
+export function getCategoryColor(categories: { name: string; color: string }[], name?: string) {
+  return categories.find((c) => c.name === name)?.color ?? colors.gold;
 }
 
 /**

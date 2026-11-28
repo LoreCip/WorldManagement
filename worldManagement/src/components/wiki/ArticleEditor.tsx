@@ -1,24 +1,17 @@
 import React from "react";
 import { Drama, Map as MapIcon } from "lucide-react";
-import { Article } from "../../types/wiki";
+import { Article, WikiCategory } from "../../types/wiki";
 import { TagInput } from "./TagInput";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { MarkdownPreview } from "./MarkdownPreview";
 import { ViewHeader } from "../common/ViewHeader";
 import { Button } from "../common/Button";
-import {
-  colors,
-  fonts,
-  radii,
-  categories,
-  getCategoryColor,
-  getCategoryLabel,
-  CategoryKey,
-} from "../theme/theme";
+import { colors, fonts, radii, getCategoryColor, getCategoryLabel } from "../theme/theme";
 import { useLocalization } from "../../context/LocalizationContext";
 
 interface ArticleEditorProps {
   article: Article;
+  categories: WikiCategory[];
   isEditing: boolean;
   linkedSheetId: string | null;
   linkedMapId: string | null;
@@ -39,6 +32,7 @@ interface ArticleEditorProps {
 // in useWiki) sono tutti responsabilita di componenti/hook separati.
 export const ArticleEditor: React.FC<ArticleEditorProps> = ({
   article,
+  categories,
   isEditing,
   linkedSheetId,
   linkedMapId,
@@ -60,7 +54,9 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
     onChange({ ...article, tags: article.tags.filter((tag) => tag !== tagToRemove) });
   };
 
-  const categoryColor = getCategoryColor(article.category);
+  const categoryColor = getCategoryColor(categories, article.category);
+  // La categoria corrente resta selezionabile anche se non e (piu) tra quelle caricate.
+  const categoryNames = [...new Set([...categories.map((c) => c.name), article.category])];
 
   // In modifica il "titolo" del ViewHeader e un vero form (input + select
   // categoria); in lettura e semplice testo. ViewHeader accetta un
@@ -84,7 +80,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
       />
       <select
         value={article.category || "Lore"}
-        onChange={(e) => onChange({ ...article, category: e.target.value as CategoryKey })}
+        onChange={(e) => onChange({ ...article, category: e.target.value })}
         style={{
           backgroundColor: colors.bgPanelRaised,
           color: colors.textPrimary,
@@ -97,9 +93,9 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
           colorScheme: "dark",
         }}
       >
-        {Object.keys(categories).map((key) => (
-          <option key={key} value={key}>
-            {getCategoryLabel(t, key)}
+        {categoryNames.map((name) => (
+          <option key={name} value={name}>
+            {getCategoryLabel(t, name)}
           </option>
         ))}
       </select>

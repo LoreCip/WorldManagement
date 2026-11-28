@@ -1,5 +1,5 @@
 use crate::db::delete_image_if_unused;
-use crate::modules::wiki::models::{Article, ArticleMeta, SearchResultItem};
+use crate::modules::wiki::models::{Article, ArticleMeta, SearchResultItem, WikiCategory};
 use crate::services::{extract_image_filenames, AppPathsState, DbState};
 use crate::utils::ResultExt;
 use tauri::State;
@@ -30,6 +30,13 @@ pub fn save_article(state: State<'_, DbState>, mut article: Article) -> Result<S
             &article.content,
             &article.meta.category,
         ),
+    )
+    .map_str()?;
+
+    // Una categoria assegnata ha sempre la sua riga (col colore di default se nuova).
+    tx.execute(
+        "INSERT OR IGNORE INTO wiki_categories (name, color) VALUES (?1, '#c9a15a')",
+        [&article.meta.category],
     )
     .map_str()?;
 
@@ -72,6 +79,63 @@ fn split_tags(joined: Option<String>) -> Vec<String> {
     joined
         .map(|s| s.split('\u{1f}').map(String::from).collect())
         .unwrap_or_default()
+}
+
+#[tauri::command]
+pub fn get_wiki_categories(state: State<'_, DbState>) -> Result<Vec<WikiCategory>, String> {
+    let conn = state.0.lock().map_str()?;
+    let mut stmt = conn
+        .prepare(
+            "SELECT c.name, c.color, (SELECT COUNT(*) FROM wiki_articles a WHERE a.category = c.name)
+             FROM wiki_categories c ORDER BY c.name COLLATE NOCASE",
+        )
+        .map_str()?;
+    let list = stmt
+        .query_map([], |row| {
+            Ok(WikiCategory {
+                name: row.get(0)?,
+                color: row.get(1)?,
+                count: row.get(2)?,
+            })
+        })
+        .map_str()?
+        .filter_map(Result::ok)
+        .collect();
+    Ok(list)
+}
+
+/// Crea la categoria o, se esiste gia, ne cambia il colore.
+#[tauri::command]
+pub fn save_wiki_category(state: State<'_, DbState>, name: String, color: String) -> Result<(), String> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err("Nome categoria vuoto".into());
+    }
+    let conn = state.0.lock().map_str()?;
+    conn.execute(
+        "INSERT INTO wiki_categories (name, color) VALUES (?1, ?2)
+         ON CONFLICT(name) DO UPDATE SET color = excluded.color",
+        (name, &color),
+    )
+    .map_str()?;
+    Ok(())
+}
+
+/// Elimina la categoria solo se nessun articolo la usa.
+#[tauri::command]
+pub fn delete_wiki_category(state: State<'_, DbState>, name: String) -> Result<(), String> {
+    let conn = state.0.lock().map_str()?;
+    let deleted = conn
+        .execute(
+            "DELETE FROM wiki_categories WHERE name = ?1
+             AND NOT EXISTS (SELECT 1 FROM wiki_articles WHERE category = ?1)",
+            [&name],
+        )
+        .map_str()?;
+    if deleted == 0 {
+        return Err("Categoria in uso o inesistente".into());
+    }
+    Ok(())
 }
 
 #[tauri::command]

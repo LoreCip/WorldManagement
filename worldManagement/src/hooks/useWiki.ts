@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { invokeSafe, invokeOk } from "../lib/ipc";
 import { useLocalization } from "../context/LocalizationContext";
 import { useConfirm } from "../components/common/ConfirmDialog";
-import { Article, ArticleItem } from "../types/wiki";
+import { Article, ArticleItem, WikiCategory } from "../types/wiki";
 
 const EMPTY_ARTICLE: Article = { id: "", title: "", content: "", category: "Lore", tags: [] };
 
@@ -10,6 +10,7 @@ export function useWiki() {
   const { t } = useLocalization();
   const confirm = useConfirm();
   const [articles, setArticles] = useState<ArticleItem[]>([]);
+  const [categories, setCategories] = useState<WikiCategory[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   // Stato della home (filtro tag, categorie chiuse): sopravvive all'apertura di un articolo.
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
@@ -52,9 +53,30 @@ export function useWiki() {
     setArticles(res ?? []);
   }, []);
 
+  // I conteggi per categoria cambiano con gli articoli: si ricaricano insieme.
+  const loadCategories = useCallback(async () => {
+    const res = await invokeSafe<WikiCategory[]>("get_wiki_categories");
+    setCategories(res ?? []);
+  }, []);
+
   useEffect(() => {
     loadArticles();
-  }, [loadArticles]);
+    loadCategories();
+  }, [loadArticles, loadCategories]);
+
+  const saveCategory = useCallback(
+    async (name: string, color: string) => {
+      if (await invokeOk("save_wiki_category", { name, color })) await loadCategories();
+    },
+    [loadCategories],
+  );
+
+  const deleteCategory = useCallback(
+    async (name: string) => {
+      if (await invokeOk("delete_wiki_category", { name })) await loadCategories();
+    },
+    [loadCategories],
+  );
 
   useEffect(() => {
     if (!currentArticle.id) {
@@ -115,8 +137,8 @@ export function useWiki() {
 
     const saved = { ...currentArticle, id: savedId };
     loadIntoEditor(saved, false);
-    await loadArticles();
-  }, [currentArticle, loadArticles, loadIntoEditor]);
+    await Promise.all([loadArticles(), loadCategories()]);
+  }, [currentArticle, loadArticles, loadCategories, loadIntoEditor]);
 
   const handleNewArticle = useCallback(async () => {
     if (!(await confirmDiscardChanges())) return;
@@ -139,8 +161,8 @@ export function useWiki() {
     if (!(await invokeOk("delete_article", { id: currentArticle.id }))) return;
 
     loadIntoEditor(EMPTY_ARTICLE, false);
-    await loadArticles();
-  }, [currentArticle.id, loadArticles, t, confirm, loadIntoEditor]);
+    await Promise.all([loadArticles(), loadCategories()]);
+  }, [currentArticle.id, loadArticles, loadCategories, t, confirm, loadIntoEditor]);
 
   const handleNavigateToTitle = useCallback(
     async (title: string) => {
@@ -178,6 +200,9 @@ export function useWiki() {
 
   return {
     articles,
+    categories,
+    saveCategory,
+    deleteCategory,
     searchQuery,
     selectedTags,
     setSelectedTags,

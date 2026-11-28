@@ -157,6 +157,32 @@ input[type="number"] {
 .hover-row:hover {
   background-color: var(--bg-panel-raised);
 }
+/* Sezione richiudibile con animazione dell'altezza: la griglia passa da 1fr a 0fr. */
+.collapsible {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows 0.25s ease,
+    opacity 0.25s ease;
+}
+.collapsible.closed {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+.collapsible > * {
+  overflow: hidden;
+  min-height: 0;
+}
+.collapsible-chevron {
+  transition: transform 0.25s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .collapsible,
+  .collapsible-chevron {
+    transition: none;
+  }
+}
+
 /* Variante per righe dentro un contenitore gia "raised". */
 .hover-row-dim:hover {
   background-color: var(--bg-panel);

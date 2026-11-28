@@ -79,7 +79,8 @@
       "newWiki": "+ New entry",
       "searchPlaceholder": "Search the world…",
       "noResults": "No entries match your search.",
-      "noSnippet": "No content…"
+      "noSnippet": "No content…",
+      "manageCategories": "Categories"
     },
     "hook": {
       "deleteArticleConfirm": "Are you sure you want to delete this entry?",
@@ -89,6 +90,12 @@
     "tag": {
       "delete": "×",
       "placeholder": "Add tag and press Enter…"
+    },
+    "categoryManager": {
+      "title": "Compendium categories",
+      "namePlaceholder": "New category…",
+      "changeColor": "Change color",
+      "inUse": "Used by at least one entry: move them to another category first"
     }
   },
   "characters": {
