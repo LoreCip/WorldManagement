@@ -94,16 +94,10 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
           fontFamily: fonts.display,
           fontSize: "1.7rem",
           fontWeight: 600,
-          backgroundColor: "transparent",
-          color: colors.textPrimary,
-          border: "none",
-          borderBottom: `1px solid ${colors.border}`,
           padding: "0.4rem 0.1rem",
           flex: 1,
-          outline: "none",
         }}
-        onFocus={(e) => (e.currentTarget.style.borderBottomColor = colors.gold)}
-        onBlur={(e) => (e.currentTarget.style.borderBottomColor = colors.border)}
+        className="underline-input"
       />
       <select
         value={article.category || "Lore"}

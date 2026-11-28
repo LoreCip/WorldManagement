@@ -32,7 +32,6 @@ export const TimelineCategoryManager: React.FC<TimelineCategoryManagerProps> = (
     color: colors.textPrimary,
     fontFamily: fonts.body,
     fontSize: "0.85rem",
-    outline: "none",
   };
 
   const handleAdd = () => {

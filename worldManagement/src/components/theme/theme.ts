@@ -71,8 +71,6 @@ export const inputStyle: CSSProperties = {
   padding: "0.5rem 0.6rem",
   fontFamily: fonts.body,
   fontSize: "0.88rem",
-  outline: "none",
-  boxSizing: "border-box",
 };
 
 export type CategoryKey = "Lore" | "Personaggio" | "Luogo" | "Fazione";
@@ -116,4 +114,5 @@ export function injectThemeCssVariables() {
   Object.entries(colors).forEach(([key, value]) => {
     root.setProperty(toCssVarName(key), value);
   });
+  Object.entries(fonts).forEach(([key, value]) => root.setProperty(`--font-${key}`, value));
 }

@@ -77,9 +77,7 @@ export const NewSheetModal: React.FC<NewSheetModalProps> = ({
           color: "#fff",
           border: `1px solid ${colors.border}`,
           borderRadius: radii.sm,
-          boxSizing: "border-box",
           fontSize: "0.95rem",
-          outline: "none",
         }}
       />
     </Modal>

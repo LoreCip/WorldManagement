@@ -4,6 +4,7 @@ import { colors, fonts, radii, Z_INDEX, fieldLabelStyle, inputStyle } from "../t
 import { useLocalization } from "../../context/LocalizationContext";
 import { GraphEdgeData, GraphNodeData, RelationType } from "../../types/relations";
 import { Button } from "../common/Button";
+import { useEscape } from "../../hooks/useEscape";
 
 interface EdgeDrawerProps {
   edge: Partial<GraphEdgeData> & { sourceNodeId: string; targetNodeId: string };
@@ -48,13 +49,7 @@ export const EdgeDrawer: React.FC<EdgeDrawerProps> = ({
   const [isUncertain, setIsUncertain] = useState(edge.isUncertain ?? false);
   const [gapCount, setGapCount] = useState<number | undefined>(edge.generationalGapCount);
 
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [onClose]);
+  useEscape(onClose);
 
   // Notifica il canvas ad ogni cambio, per l'anteprima live dell'arco.
   useEffect(() => {
@@ -99,7 +94,6 @@ export const EdgeDrawer: React.FC<EdgeDrawerProps> = ({
         flexDirection: "column",
         gap: "0.75rem",
         zIndex: Z_INDEX.drawer,
-        boxSizing: "border-box",
       }}
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>

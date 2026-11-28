@@ -29,7 +29,6 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
         backgroundColor: colors.bgPanel,
         color: colors.textPrimary,
         fontFamily: fonts.body,
-        boxSizing: "border-box",
         height: "100%",
       }}
     >
@@ -99,19 +98,13 @@ export const SidebarSearch: React.FC<{
       placeholder={placeholder}
       value={value}
       onChange={(e) => onChange(e.target.value)}
+      className="underline-input"
       style={{
         width: "100%",
         padding: "0.5rem 0.4rem 0.5rem 1.5rem",
-        backgroundColor: "transparent",
-        border: "none",
-        borderBottom: `1px solid ${colors.border}`,
         fontFamily: fonts.body,
         fontSize: "0.88rem",
-        borderRadius: 0,
-        transition: "border-color 0.15s ease",
       }}
-      onFocus={(e) => (e.currentTarget.style.borderBottomColor = colors.gold)}
-      onBlur={(e) => (e.currentTarget.style.borderBottomColor = colors.border)}
     />
   </div>
 );
@@ -140,21 +133,16 @@ export const SidebarItem: React.FC<{
 }> = ({ selected, accent, onClick, indent = 0, children }) => (
   <div
     onClick={onClick}
+    className={selected ? undefined : "hover-row"}
     style={{
       padding: "0.65rem 0.75rem",
       paddingLeft: `${0.75 + indent * 0.85}rem`,
       borderRadius: radii.sm,
-      backgroundColor: selected ? colors.bgPanelRaised : "transparent",
+      backgroundColor: selected ? colors.bgPanelRaised : undefined,
       borderLeft: `3px solid ${selected ? accent : "transparent"}`,
       cursor: "pointer",
       marginBottom: "0.3rem",
       transition: "background-color 0.15s ease, border-color 0.15s ease",
-    }}
-    onMouseEnter={(e) => {
-      if (!selected) e.currentTarget.style.backgroundColor = colors.bgPanelRaised + "80";
-    }}
-    onMouseLeave={(e) => {
-      if (!selected) e.currentTarget.style.backgroundColor = "transparent";
     }}
   >
     {children}

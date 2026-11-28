@@ -68,7 +68,6 @@ export const PortalControls: React.FC<PortalControlsProps> = ({
           color: colors.textPrimary,
           border: `1px solid ${colors.border}`,
           fontSize: "0.82rem",
-          outline: "none",
           maxWidth: "130px",
         }}
       >
@@ -94,7 +93,6 @@ export const PortalControls: React.FC<PortalControlsProps> = ({
           color: colors.textPrimary,
           border: `1px solid ${colors.border}`,
           fontSize: "0.82rem",
-          outline: "none",
           width: "100px",
         }}
       />

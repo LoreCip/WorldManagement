@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from "react";
 import { colors, radii, Z_INDEX } from "../theme/theme";
-import { ensureCommonAnimations } from "./Animations";
+import { useEscape } from "../../hooks/useEscape";
 
 export interface PopoverProps {
   isOpen: boolean;
@@ -19,10 +19,8 @@ export const Popover: React.FC<PopoverProps> = ({
   children,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  useEscape(onClose, isOpen);
 
-  useEffect(() => {
-    ensureCommonAnimations();
-  }, []);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -32,16 +30,8 @@ export const Popover: React.FC<PopoverProps> = ({
         onClose();
       }
     };
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-
     document.addEventListener("mousedown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
+    return () => document.removeEventListener("mousedown", handlePointerDown);
   }, [isOpen, onClose]);
 
   return (
@@ -64,7 +54,6 @@ export const Popover: React.FC<PopoverProps> = ({
             gap: "0.35rem",
             maxHeight: "min(320px, 60vh)",
             overflowY: "auto",
-            boxSizing: "border-box",
             animation: "common-fade-in 0.12s ease-out",
           }}
         >

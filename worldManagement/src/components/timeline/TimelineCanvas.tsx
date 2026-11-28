@@ -777,7 +777,6 @@ export const TimelineCanvas = forwardRef<TimelineCanvasHandle, TimelineCanvasPro
                   display: "block",
                   width: "100%",
                   textAlign: "left",
-                  background: "none",
                   border: "none",
                   color: colors.textPrimary,
                   fontFamily: fonts.body,
@@ -786,8 +785,7 @@ export const TimelineCanvas = forwardRef<TimelineCanvasHandle, TimelineCanvasPro
                   cursor: "pointer",
                   borderRadius: radii.sm,
                 }}
-                onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = colors.bgPanelRaised)}
-                onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")}
+                className="hover-row"
               >
                 {ev.category_icon ? `${ev.category_icon} ` : ""}
                 {ev.title}

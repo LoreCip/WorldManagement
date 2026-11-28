@@ -347,7 +347,6 @@ export const CharacterView: React.FC<CharacterViewProps> = ({
                     borderRadius: radii.sm,
                     padding: "0.25rem 0.5rem",
                     fontSize: "0.8rem",
-                    outline: "none",
                     colorScheme: "dark",
                   }}
                 >

@@ -151,8 +151,7 @@ export const NodeDrawer: React.FC<NodeDrawerProps> = ({
                     cursor: "pointer",
                     borderBottom: `1px solid ${colors.borderSubtle}`,
                   }}
-                  onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = colors.bgPanel)}
-                  onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")}
+                  className="hover-row-dim"
                 >
                   {i.label}
                 </div>

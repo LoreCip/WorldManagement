@@ -1,6 +1,6 @@
-import React, { useEffect } from "react";
+import React from "react";
 import { colors, fonts, radii, Z_INDEX } from "../theme/theme";
-import { ensureCommonAnimations } from "./Animations";
+import { useEscape } from "../../hooks/useEscape";
 
 export interface ModalProps {
   isOpen: boolean;
@@ -22,18 +22,8 @@ export const Modal: React.FC<ModalProps> = ({
   children,
   closeDisabled = false,
 }) => {
-  useEffect(() => {
-    ensureCommonAnimations();
-  }, []);
 
-  useEffect(() => {
-    if (!isOpen || closeDisabled) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, closeDisabled, onClose]);
+  useEscape(onClose, isOpen && !closeDisabled);
 
   if (!isOpen) return null;
 
@@ -74,7 +64,6 @@ export const Modal: React.FC<ModalProps> = ({
           boxShadow: "0 10px 30px rgba(0,0,0,0.8)",
           color: colors.textPrimary,
           fontFamily: fonts.body,
-          boxSizing: "border-box",
           animation: "common-scale-in 0.15s ease-out",
         }}
       >

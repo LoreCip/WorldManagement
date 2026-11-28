@@ -75,21 +75,13 @@ export const TagInput: React.FC<TagInputProps> = ({ tags, isEditing, onAddTag, o
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={handleKeyDown}
+          className="underline-input"
           style={{
-            background: "transparent",
-            color: colors.textPrimary,
-            border: "none",
-            borderBottom: `1px solid ${colors.border}`,
-            borderRadius: 0,
             padding: "3px 2px",
             fontFamily: fonts.body,
             fontSize: "0.8rem",
-            outline: "none",
             minWidth: "160px",
-            transition: "border-color 0.15s ease",
           }}
-          onFocus={(e) => (e.currentTarget.style.borderBottomColor = colors.gold)}
-          onBlur={(e) => (e.currentTarget.style.borderBottomColor = colors.border)}
         />
       )}
     </div>

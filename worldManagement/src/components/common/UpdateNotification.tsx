@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from "react";
 import type { Update } from "@tauri-apps/plugin-updater";
 import { DownloadCloud, X } from "lucide-react";
 import { colors, fonts, radii, Z_INDEX } from "../theme/theme";
-import { ensureCommonAnimations } from "./Animations";
 import { Button } from "./Button";
 import { useLocalization } from "../../context/LocalizationContext";
 
@@ -18,9 +17,6 @@ export const UpdateNotification: React.FC = () => {
   const [stage, setStage] = useState<UpdateStage>("idle");
   const checkedRef = useRef(false);
 
-  useEffect(() => {
-    ensureCommonAnimations();
-  }, []);
 
   useEffect(() => {
     if (checkedRef.current) return;

@@ -16,6 +16,12 @@ interface QuickNodeModalProps {
 
 const TYPE_OPTIONS: NodeType[] = ["placeholder", "unknown", "entity"];
 
+const fieldStyle: React.CSSProperties = {
+  width: "100%",
+  padding: "0.55rem 0.7rem",
+  fontSize: "0.9rem",
+};
+
 export const QuickNodeModal: React.FC<QuickNodeModalProps> = ({
   onClose,
   onCreate,
@@ -69,15 +75,7 @@ export const QuickNodeModal: React.FC<QuickNodeModalProps> = ({
             onKeyDown={(e) => e.key === "Enter" && submit()}
             placeholder={t("relations.quickNode.namePlaceholder")}
             style={{
-              width: "100%",
-              backgroundColor: colors.bgPanelRaised,
-              color: colors.textPrimary,
-              border: `1px solid ${colors.border}`,
-              borderRadius: radii.sm,
-              padding: "0.55rem 0.7rem",
-              fontSize: "0.9rem",
-              outline: "none",
-              boxSizing: "border-box",
+              ...fieldStyle,
               marginBottom: "0.9rem",
             }}
           />
@@ -112,15 +110,7 @@ export const QuickNodeModal: React.FC<QuickNodeModalProps> = ({
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t("relations.quickNode.searchPlaceholder")}
             style={{
-              width: "100%",
-              backgroundColor: colors.bgPanelRaised,
-              color: colors.textPrimary,
-              border: `1px solid ${colors.border}`,
-              borderRadius: radii.sm,
-              padding: "0.55rem 0.7rem",
-              fontSize: "0.9rem",
-              outline: "none",
-              boxSizing: "border-box",
+              ...fieldStyle,
               marginBottom: "0.7rem",
             }}
           />
@@ -153,10 +143,7 @@ export const QuickNodeModal: React.FC<QuickNodeModalProps> = ({
                     fontSize: "0.85rem",
                     color: colors.textPrimary,
                   }}
-                  onMouseEnter={(e) =>
-                    (e.currentTarget.style.backgroundColor = colors.bgPanelRaised)
-                  }
-                  onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")}
+                  className="hover-row"
                 >
                   <span style={{ opacity: 0.6, fontSize: "0.72rem" }}>
                     {t(`relations.nodeTypes.${n.type}`)}

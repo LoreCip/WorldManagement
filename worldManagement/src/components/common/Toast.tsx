@@ -1,6 +1,5 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import React, { createContext, useCallback, useContext, useRef, useState } from "react";
 import { colors, fonts, radii, Z_INDEX } from "../theme/theme";
-import { ensureCommonAnimations } from "./Animations";
 
 export type ToastVariant = "error" | "success" | "info";
 
@@ -28,9 +27,6 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const nextId = useRef(0);
 
-  useEffect(() => {
-    ensureCommonAnimations();
-  }, []);
 
   const dismiss = useCallback((id: number) => {
     setToasts((prev) => prev.filter((item) => item.id !== id));

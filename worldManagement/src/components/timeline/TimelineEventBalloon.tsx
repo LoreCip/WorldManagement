@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React from "react";
 import { X, ScrollText, Map as MapIcon } from "lucide-react";
 import { TimelineEvent, TimePrecision, TimelineCategory, TimeInput } from "../../types/timeline";
 import { timeInputToValue, valueToTimeInput } from "../../utils/timeConversion";
@@ -7,6 +7,7 @@ import { SelectedAnchor } from "./TimelineCanvas";
 import { useLocalization } from "../../context/LocalizationContext";
 import { useLinkableOptions } from "../../hooks/useLinkableOptions";
 import { Button } from "../common/Button";
+import { useEscape } from "../../hooks/useEscape";
 import { BALLOON_WIDTH, BALLOON_MAX_HEIGHT, BALLOON_GAP } from "./balloonLayout";
 
 interface TimelineEventBalloonProps {
@@ -41,14 +42,7 @@ export const TimelineEventBalloon: React.FC<TimelineEventBalloonProps> = ({
   const { articles, maps } = useLinkableOptions({ articles: true, maps: true });
   const timeInput = valueToTimeInput(event.time_value);
 
-  // Chiudi con Escape
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useEscape(onClose);
 
   const setPrecision = (precision: TimePrecision) => {
     onChange({
@@ -137,8 +131,6 @@ export const TimelineEventBalloon: React.FC<TimelineEventBalloonProps> = ({
     color: colors.textPrimary,
     fontFamily: fonts.body,
     fontSize: "0.82rem",
-    outline: "none",
-    boxSizing: "border-box",
   };
 
   const isAbove = anchor.side === "above";

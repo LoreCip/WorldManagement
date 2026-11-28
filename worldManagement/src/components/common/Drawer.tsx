@@ -1,7 +1,7 @@
-import React, { useEffect } from "react";
+import React from "react";
 import { X } from "lucide-react";
 import { colors, fonts, Z_INDEX } from "../theme/theme";
-import { ensureCommonAnimations } from "./Animations";
+import { useEscape } from "../../hooks/useEscape";
 import { Button } from "./Button";
 
 export interface DrawerProps {
@@ -21,18 +21,8 @@ export const Drawer: React.FC<DrawerProps> = ({
   footer,
   children,
 }) => {
-  useEffect(() => {
-    ensureCommonAnimations();
-  }, []);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
+  useEscape(onClose, isOpen);
 
   if (!isOpen) return null;
 
@@ -51,7 +41,6 @@ export const Drawer: React.FC<DrawerProps> = ({
         flexDirection: "column",
         gap: "0.9rem",
         overflowY: "auto",
-        boxSizing: "border-box",
         zIndex: Z_INDEX.drawer,
         animation: "common-slide-in-right 0.15s ease-out",
       }}

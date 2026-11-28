@@ -122,3 +122,155 @@ input[type="number"] {
     display: none;
   }
 }
+
+/* --- Animazioni condivise (Modal, Drawer, Popover, Toast, UpdateNotification) --- */
+@keyframes common-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes common-scale-in {
+  from { opacity: 0; transform: scale(0.97); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes common-slide-in-right {
+  from { opacity: 0; transform: translateX(12px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes common-slide-in-left {
+  from { opacity: 0; transform: translateX(-12px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+/* --- Hover / focus al posto di handler JS che mutavano lo style inline --- */
+/* Input "a riga": solo bordo inferiore, dorato al focus (via input:focus sopra). */
+.underline-input {
+  background-color: transparent;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  transition: border-color 0.15s ease;
+}
+/* Righe cliccabili di liste e risultati di ricerca. */
+.hover-row {
+  background-color: transparent;
+}
+.hover-row:hover {
+  background-color: var(--bg-panel-raised);
+}
+/* Variante per righe dentro un contenitore gia "raised". */
+.hover-row-dim:hover {
+  background-color: var(--bg-panel);
+}
+
+/* --- Mappe: transizione tra mappe, pin dei portali, sfondo Leaflet --- */
+.map-transition-overlay {
+  transition:
+    opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    transform 0.3s ease-out;
+  opacity: 1;
+  transform: scale(1);
+}
+.map-transition-overlay.fading {
+  opacity: 0;
+  transform: scale(1.08);
+  pointer-events: none;
+}
+.custom-portal-pin:hover div {
+  transform: scale(1.3);
+  background-color: var(--gold-bright) !important;
+}
+.leaflet-container {
+  background-color: var(--bg-void) !important;
+}
+
+/* --- Anteprima markdown della wiki --- */
+.lore-content h1,
+.lore-content h2,
+.lore-content h3 {
+  font-family: var(--font-display);
+  color: var(--text-primary);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.lore-content h1 {
+  font-size: 1.75rem;
+  margin: 0 0 0.75rem;
+  border-bottom: 1px solid var(--border-subtle);
+  padding-bottom: 0.45rem;
+}
+.lore-content h2 {
+  font-size: 1.35rem;
+  margin: 1.6rem 0 0.6rem;
+  color: var(--gold);
+}
+.lore-content h3 {
+  font-size: 1.1rem;
+  margin: 1.3rem 0 0.5rem;
+}
+.lore-content p {
+  margin: 0 0 1rem;
+}
+.lore-content a {
+  color: var(--gold);
+  text-decoration: underline;
+  text-decoration-color: #c9a15a66;
+  text-underline-offset: 2px;
+}
+.lore-content blockquote {
+  margin: 1.1rem 0;
+  padding: 0.2rem 0 0.2rem 1.1rem;
+  border-left: 3px solid var(--gold);
+  color: var(--text-secondary);
+  font-style: italic;
+}
+.lore-content code {
+  font-family: var(--font-mono);
+  background: var(--bg-panel-raised);
+  padding: 0.1em 0.4em;
+  border-radius: 4px;
+  font-size: 0.9em;
+}
+.lore-content pre {
+  background: var(--bg-panel-raised);
+  padding: 1rem;
+  border-radius: 12px;
+  overflow-x: auto;
+  border: 1px solid var(--border-subtle);
+}
+.lore-content pre code {
+  background: none;
+  padding: 0;
+}
+.lore-content hr {
+  border: none;
+  border-top: 1px dashed var(--border);
+  margin: 2rem 0;
+}
+.lore-content table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 1.1rem 0;
+}
+.lore-content th,
+.lore-content td {
+  border: 1px solid var(--border-subtle);
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+}
+.lore-content th {
+  background: var(--bg-panel-raised);
+  font-family: var(--font-display);
+}
+.lore-content ul,
+.lore-content ol {
+  padding-left: 1.4rem;
+  margin: 0 0 1rem;
+}
+.lore-content li {
+  margin-bottom: 0.3rem;
+}
+
+/* Come input/select/button sopra: niente outline al focus (il bordo fa da indicatore). */
+textarea {
+  outline: none;
+}

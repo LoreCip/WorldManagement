@@ -94,27 +94,6 @@ export const MapView: React.FC<MapViewProps> = ({ onOpenArticle, initialMapId })
         overflow: "hidden",
       }}
     >
-      <style>
-        {`
-                    .map-transition-overlay {
-                        transition: opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1), transform 0.3s ease-out;
-                        opacity: 1;
-                        transform: scale(1);
-                    }
-                    .map-transition-overlay.fading {
-                        opacity: 0;
-                        transform: scale(1.08);
-                        pointer-events: none;
-                    }
-                    .custom-portal-pin:hover div {
-                        transform: scale(1.3);
-                        background-color: ${colors.goldBright} !important;
-                    }
-                    .leaflet-container {
-                        background-color: ${colors.bgVoid} !important;
-                    }
-                `}
-      </style>
 
       {isHoveringDrop && (
         <div

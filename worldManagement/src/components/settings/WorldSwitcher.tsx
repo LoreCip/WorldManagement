@@ -15,7 +15,6 @@ const inputStyle: React.CSSProperties = {
   color: colors.textPrimary,
   fontFamily: fonts.body,
   fontSize: "0.85rem",
-  outline: "none",
 };
 
 export const WorldSwitcher: React.FC = () => {

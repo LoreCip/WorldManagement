@@ -40,7 +40,6 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({ value, onChange 
           lineHeight: "1.7",
           fontFamily: fonts.mono,
           resize: "vertical",
-          outline: "none",
           transition: "all 0.2s ease",
         }}
       />

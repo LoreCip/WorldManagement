@@ -70,10 +70,8 @@ export const CharacterSidebar: React.FC<CharacterSidebarProps> = ({
             border: `1px solid ${activeSystemId ? colors.border : colors.crimson + "88"}`,
             borderRadius: radii.sm,
             fontSize: "0.85rem",
-            outline: "none",
             cursor: "pointer",
             colorScheme: "dark",
-            boxSizing: "border-box",
           }}
         >
           <option value="" disabled>
