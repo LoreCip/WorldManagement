@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useRef } from "react";
 import { invokeSafe } from "../../lib/ipc";
-import { GameSystem, SaveGameSystemPayload } from "../../types/character";
+import { SaveGameSystemPayload } from "../../types/character";
 import { colors, radii } from "../theme/theme";
 import { useLocalization } from "../../context/LocalizationContext";
 import { useToast } from "../common/Toast";
@@ -8,8 +8,6 @@ import { Modal } from "../common/Modal";
 import { Button } from "../common/Button";
 
 interface SystemModalProps {
-  isOpen: boolean;
-  systemToEdit?: GameSystem | null;
   onClose: () => void;
   onSave: (payload: SaveGameSystemPayload) => Promise<boolean>;
 }
@@ -28,12 +26,8 @@ const systemFieldStyle: React.CSSProperties = {
   borderRadius: radii.sm,
 };
 
-export const SystemModal: React.FC<SystemModalProps> = ({
-  isOpen,
-  systemToEdit,
-  onClose,
-  onSave,
-}) => {
+// Montato solo quando aperto: lo stato parte sempre pulito, niente reset.
+export const SystemModal: React.FC<SystemModalProps> = ({ onClose, onSave }) => {
   const { t } = useLocalization();
   const showToast = useToast();
 
@@ -41,64 +35,28 @@ export const SystemModal: React.FC<SystemModalProps> = ({
   const [description, setDescription] = useState("");
   const [pdfPgFile, setPdfPgFile] = useState("");
   const [pdfPngFile, setPdfPngFile] = useState("");
-  const [markdownTemplate, setMarkdownTemplate] = useState("");
 
   const pgFileInputRef = useRef<HTMLInputElement | null>(null);
   const pngFileInputRef = useRef<HTMLInputElement | null>(null);
 
-  useEffect(() => {
-    if (!isOpen) return;
-
-    if (systemToEdit) {
-      setName(systemToEdit.name);
-      setDescription(systemToEdit.description || "");
-      setMarkdownTemplate(systemToEdit.markdown_template || "");
-      try {
-        const schema = JSON.parse(systemToEdit.schema_json);
-        setPdfPgFile(schema.pdf_template_pg || schema.pdf_template || "");
-        setPdfPngFile(schema.pdf_template_png || "");
-      } catch {
-        setPdfPgFile("");
-        setPdfPngFile("");
-      }
-    } else {
-      setName("");
-      setDescription("");
-      setPdfPgFile("");
-      setPdfPngFile("");
-      // Prima: `t(...) + name`. `name` qui leggeva ancora il valore del
-      // render precedente (il setName("") sopra non e sincrono), quindi
-      // il template di un sistema nuovo veniva seminato col nome
-      // dell'ultimo sistema aperto invece che vuoto.
-      setMarkdownTemplate(t("characters.systemModal.markdownTemplate"));
-    }
-  }, [isOpen, systemToEdit, t]);
-
-  // Usa FileReader per inviare i byte a upload_pdf_template via IPC
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>, variant: "pg" | "png") => {
+  const handleFileUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    variant: "pg" | "png",
+  ) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const reader = new FileReader();
-    reader.onload = async () => {
-      const arrayBuffer = reader.result as ArrayBuffer;
-      const pdfBytes = Array.from(new Uint8Array(arrayBuffer));
+    const uploadedFilename = await invokeSafe<string>("upload_pdf_template", {
+      filename: file.name,
+      pdfBytes: Array.from(new Uint8Array(await file.arrayBuffer())),
+    });
+    if (uploadedFilename === null) {
+      showToast(t("characters.systemModal.loadError"), "error");
+      return;
+    }
 
-      const uploadedFilename = await invokeSafe<string>("upload_pdf_template", {
-        filename: file.name,
-        pdfBytes,
-      });
-
-      if (uploadedFilename === null) {
-        showToast(t("characters.systemModal.loadError"), "error");
-        return;
-      }
-
-      if (variant === "pg") setPdfPgFile(uploadedFilename);
-      else setPdfPngFile(uploadedFilename);
-    };
-
-    reader.readAsArrayBuffer(file);
+    if (variant === "pg") setPdfPgFile(uploadedFilename);
+    else setPdfPngFile(uploadedFilename);
   };
 
   const handleSubmit = async () => {
@@ -118,11 +76,10 @@ export const SystemModal: React.FC<SystemModalProps> = ({
     });
 
     const payload: SaveGameSystemPayload = {
-      id: systemToEdit?.id,
       name: name.trim(),
       description: description.trim() || undefined,
       schema_json: schemaJson,
-      markdown_template: markdownTemplate || `# ${name.trim()}`,
+      markdown_template: t("characters.systemModal.markdownTemplate"),
     };
 
     const success = await onSave(payload);
@@ -131,14 +88,10 @@ export const SystemModal: React.FC<SystemModalProps> = ({
 
   return (
     <Modal
-      isOpen={isOpen}
+      isOpen
       onClose={onClose}
       width="500px"
-      title={
-        systemToEdit
-          ? t("characters.systemModal.modifySystem")
-          : t("characters.systemModal.newSystem")
-      }
+      title={t("characters.systemModal.newSystem")}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>

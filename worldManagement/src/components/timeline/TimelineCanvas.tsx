@@ -22,7 +22,6 @@ interface TimelineCanvasProps {
   onCreateEvent: (timeValue: number, screenX?: number, screenY?: number) => void;
   onViewportChange?: (viewport: Viewport) => void;
   onSelectedAnchorChange?: (anchor: SelectedAnchor | null) => void;
-  zoomDisabled?: boolean; // disattiva zoom (rotella + pulsanti) mentre si crea un nuovo evento
 }
 
 export interface Viewport {
@@ -39,7 +38,6 @@ export interface TimelineCanvasHandle {
   jumpTo: (value: number) => void;
   panBy: (deltaValue: number) => void;
   applyView: (centerValue: number, pixelsPerDay: number) => void;
-  getViewport: () => Viewport;
   // Calcola la posizione (e il lato sopra/sotto) del balloon a partire da un
   // punto qualsiasi in coordinate di PAGINA, riusando lo stesso clamping
   // applicato ai marker selezionati. Utile per il balloon di un evento
@@ -142,7 +140,6 @@ export const TimelineCanvas = forwardRef<TimelineCanvasHandle, TimelineCanvasPro
       onCreateEvent,
       onViewportChange,
       onSelectedAnchorChange,
-      zoomDisabled,
     },
     ref,
   ) => {
@@ -233,26 +230,14 @@ export const TimelineCanvas = forwardRef<TimelineCanvasHandle, TimelineCanvasPro
 
     useImperativeHandle(ref, () => ({
       fitAll,
-      zoomIn: () => {
-        if (zoomDisabled) return;
-        setPixelsPerDay((p) => clamp(p * 1.4, MIN_PIXELS_PER_DAY, MAX_PIXELS_PER_DAY));
-      },
-      zoomOut: () => {
-        if (zoomDisabled) return;
-        setPixelsPerDay((p) => clamp(p / 1.4, MIN_PIXELS_PER_DAY, MAX_PIXELS_PER_DAY));
-      },
+      zoomIn: () => setPixelsPerDay((p) => clamp(p * 1.4, MIN_PIXELS_PER_DAY, MAX_PIXELS_PER_DAY)),
+      zoomOut: () => setPixelsPerDay((p) => clamp(p / 1.4, MIN_PIXELS_PER_DAY, MAX_PIXELS_PER_DAY)),
       jumpTo: (value: number) => setCenterValue(value),
       panBy: (deltaValue: number) => setCenterValue((c) => c + deltaValue),
       applyView: (c: number, p: number) => {
         setCenterValue(c);
         setPixelsPerDay(clamp(p, MIN_PIXELS_PER_DAY, MAX_PIXELS_PER_DAY));
       },
-      getViewport: () => ({
-        centerValue,
-        pixelsPerDay,
-        minValue: centerValue - width / 2 / pixelsPerDay,
-        maxValue: centerValue + width / 2 / pixelsPerDay,
-      }),
       getAnchorForPoint: (
         pageX: number,
         pageY: number,
@@ -424,7 +409,6 @@ export const TimelineCanvas = forwardRef<TimelineCanvasHandle, TimelineCanvasPro
 
     const handleWheel = (e: React.WheelEvent) => {
       e.preventDefault();
-      if (zoomDisabled) return;
       const zoomFactor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
       const rect = containerRef.current?.getBoundingClientRect();
       const mouseX = e.clientX - (rect?.left ?? 0);

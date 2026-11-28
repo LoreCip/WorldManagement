@@ -1,11 +1,10 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 
 import { colors, radii } from "../theme/theme";
 import { MapItem } from "../../types/map";
 import { useLocalization } from "../../context/LocalizationContext";
 import { useLinkableOptions } from "../../hooks/useLinkableOptions";
-import { useAsync } from "../../hooks/useAsync";
 import { invokeSafe } from "../../lib/ipc";
 import { useToast } from "../common/Toast";
 import { Modal } from "../common/Modal";
@@ -13,7 +12,6 @@ import { Button } from "../common/Button";
 
 interface MapFormModalProps {
   mode: "add" | "edit";
-  isOpen: boolean;
   existingMaps: MapItem[];
   /** Richiesto in modalita "edit": la mappa da modificare. */
   currentMap?: MapItem;
@@ -40,18 +38,16 @@ const mapSelectStyle: React.CSSProperties = {
   fontSize: "0.9rem",
 };
 
-const mapTitleInputStyle: React.CSSProperties = {
-  ...mapSelectStyle,
-  outline: "none",
-};
+const fileName = (path: string) => path.split(/[\\/]/).pop() ?? "";
+const baseName = (path: string) => fileName(path).replace(/\.[^/.]+$/, "");
 
 // Unifica AddMapModal e EditMapModal: i due form erano ~90% identici
 // (titolo, file picker, mappa padre, articolo collegato), differendo solo
 // nei valori iniziali, nel comando IPC da chiamare (save_map vs update_map)
-// e in alcuni dettagli di copy/label.
+// e in alcuni dettagli di copy/label. Montato solo quando aperto: lo stato
+// iniziale viene dagli useState, senza effetti di reset.
 export const MapFormModal: React.FC<MapFormModalProps> = ({
   mode,
-  isOpen,
   existingMaps,
   currentMap,
   initialFilePath,
@@ -60,39 +56,17 @@ export const MapFormModal: React.FC<MapFormModalProps> = ({
 }) => {
   const { t } = useLocalization();
   const showToast = useToast();
-  const [title, setTitle] = useState("");
-  const [selectedFilePath, setSelectedFilePath] = useState("");
-  const [parentMapId, setParentMapId] = useState<string>("");
-  const [associatedArticleId, setAssociatedArticleId] = useState<string>("");
-  const { articles } = useLinkableOptions({ articles: isOpen });
-  const { run: runSave, isLoading } = useAsync<string>(mode === "add" ? "save_map" : "update_map");
-
-  useEffect(() => {
-    if (mode === "add") {
-      if (initialFilePath) {
-        setSelectedFilePath(initialFilePath);
-        const fileName =
-          initialFilePath
-            .split(/[\\/]/)
-            .pop()
-            ?.replace(/\.[^/.]+$/, "") || "";
-        setTitle(fileName);
-      } else if (!isOpen) {
-        setTitle("");
-        setSelectedFilePath("");
-        setParentMapId("");
-        setAssociatedArticleId("");
-      }
-      return;
-    }
-
-    if (isOpen && currentMap) {
-      setTitle(currentMap.title);
-      setSelectedFilePath(""); // reset del percorso della NUOVA immagine
-      setParentMapId(currentMap.parent_map_id || "");
-      setAssociatedArticleId(currentMap.article_id || "");
-    }
-  }, [mode, initialFilePath, isOpen, currentMap]);
+  const [title, setTitle] = useState(() =>
+    mode === "edit" ? (currentMap?.title ?? "") : baseName(initialFilePath ?? ""),
+  );
+  // In "edit" e il percorso della NUOVA immagine (vuoto = mantieni quella attuale).
+  const [selectedFilePath, setSelectedFilePath] = useState(
+    mode === "add" ? (initialFilePath ?? "") : "",
+  );
+  const [parentMapId, setParentMapId] = useState(currentMap?.parent_map_id ?? "");
+  const [associatedArticleId, setAssociatedArticleId] = useState(currentMap?.article_id ?? "");
+  const [isLoading, setIsLoading] = useState(false);
+  const { articles } = useLinkableOptions({ articles: true });
 
   const handleSelectFile = async () => {
     try {
@@ -102,16 +76,8 @@ export const MapFormModal: React.FC<MapFormModalProps> = ({
       });
       if (!file) return;
 
-      const path = file as string;
-      setSelectedFilePath(path);
-      if (mode === "add" && !title) {
-        const fileName =
-          path
-            .split(/[\\/]/)
-            .pop()
-            ?.replace(/\.[^/.]+$/, "") || "";
-        setTitle(fileName);
-      }
+      setSelectedFilePath(file);
+      if (mode === "add" && !title) setTitle(baseName(file));
     } catch (err) {
       console.error("Errore nella selezione del file:", err);
     }
@@ -131,16 +97,9 @@ export const MapFormModal: React.FC<MapFormModalProps> = ({
         path: selectedFilePath,
       });
       if (bytes) {
-        const objectUrl = URL.createObjectURL(new Blob([bytes]));
-        const img = new Image();
-        img.src = objectUrl;
-        await new Promise((resolve) => {
-          img.onload = resolve;
-          img.onerror = resolve;
-        });
-        URL.revokeObjectURL(objectUrl);
-        width = img.naturalWidth || 1920;
-        height = img.naturalHeight || 1080;
+        const img = await createImageBitmap(new Blob([bytes])).catch(() => null);
+        width = img?.width || 1920;
+        height = img?.height || 1080;
       }
     }
 
@@ -154,28 +113,38 @@ export const MapFormModal: React.FC<MapFormModalProps> = ({
     };
     if (mode === "edit" && currentMap) payload.id = currentMap.id;
 
-    const result = await runSave(payload);
+    setIsLoading(true);
+    const result = await invokeSafe<string>(mode === "add" ? "save_map" : "update_map", payload);
+    setIsLoading(false);
     if (result === null) {
       showToast(t(mode === "add" ? "maps.form.saveError" : "maps.form.updateError"), "error");
       return;
     }
 
-    if (mode === "add") {
-      setTitle("");
-      setSelectedFilePath("");
-      setParentMapId("");
-      setAssociatedArticleId("");
-    }
     onSaved();
     onClose();
   };
 
-  const currentImageName = currentMap?.image_path.split(/[\\/]/).pop();
-  const newImageName = selectedFilePath ? selectedFilePath.split(/[\\/]/).pop() : null;
+  const articleSelect = (
+    <select
+      value={associatedArticleId}
+      onChange={(e) => setAssociatedArticleId(e.target.value)}
+      style={mapSelectStyle}
+    >
+      <option value="">
+        {mode === "add" ? t("maps.form.associatedArticlePlaceholder") : t("maps.form.noLinkWiki")}
+      </option>
+      {articles.map((art) => (
+        <option key={art.id} value={art.id}>
+          📖 {art.title}
+        </option>
+      ))}
+    </select>
+  );
 
   return (
     <Modal
-      isOpen={isOpen}
+      isOpen
       onClose={onClose}
       width="450px"
       title={mode === "add" ? t("maps.form.newMap") : t("maps.form.modDetails")}
@@ -198,7 +167,7 @@ export const MapFormModal: React.FC<MapFormModalProps> = ({
               mode === "add" ? t("common.example") + t("maps.form.mapNamePlaceholder") : undefined
             }
             required
-            style={mapTitleInputStyle}
+            style={mapSelectStyle}
           />
         </div>
 
@@ -212,12 +181,10 @@ export const MapFormModal: React.FC<MapFormModalProps> = ({
               readOnly
               value={
                 mode === "add"
-                  ? selectedFilePath
-                    ? selectedFilePath.split(/[\\/]/).pop()
-                    : ""
-                  : newImageName
-                    ? `${t("common.newF")}: ${newImageName}`
-                    : `${t("common.current")}: ${currentImageName}`
+                  ? fileName(selectedFilePath)
+                  : selectedFilePath
+                    ? `${t("common.newF")}: ${fileName(selectedFilePath)}`
+                    : `${t("common.current")}: ${fileName(currentMap?.image_path ?? "")}`
               }
               placeholder={mode === "add" ? t("maps.form.imageFilePlaceholder") : undefined}
               style={{
@@ -236,18 +203,7 @@ export const MapFormModal: React.FC<MapFormModalProps> = ({
         {mode === "edit" && (
           <div>
             <label style={mapFieldLabelStyle}>{t("maps.form.associatedArticle")}</label>
-            <select
-              value={associatedArticleId}
-              onChange={(e) => setAssociatedArticleId(e.target.value)}
-              style={mapSelectStyle}
-            >
-              <option value="">{t("maps.form.noLinkWiki")}</option>
-              {articles.map((art) => (
-                <option key={art.id} value={art.id}>
-                  📖 {art.title}
-                </option>
-              ))}
-            </select>
+            {articleSelect}
           </div>
         )}
 
@@ -276,18 +232,7 @@ export const MapFormModal: React.FC<MapFormModalProps> = ({
         {mode === "add" && (
           <div>
             <label style={mapFieldLabelStyle}>{t("maps.form.associatedArticleOptional")}</label>
-            <select
-              value={associatedArticleId}
-              onChange={(e) => setAssociatedArticleId(e.target.value)}
-              style={mapSelectStyle}
-            >
-              <option value="">{t("maps.form.associatedArticlePlaceholder")}</option>
-              {articles.map((art) => (
-                <option key={art.id} value={art.id}>
-                  📖 {art.title}
-                </option>
-              ))}
-            </select>
+            {articleSelect}
           </div>
         )}
 

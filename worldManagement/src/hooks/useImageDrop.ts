@@ -4,7 +4,6 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import { invokeSafe } from "../lib/ipc";
 
 interface UseImageDropParams {
-  enabled: boolean;
   textareaRef: React.RefObject<HTMLTextAreaElement | null>;
   content: string;
   onInsert: (newContent: string) => void;
@@ -55,18 +54,16 @@ function getCaretIndexFromPoint(
 // il rilascio avviene dentro l'area di testo, salva il file via IPC
 // (save_image) e inserisce il markdown dell'immagine nel punto esatto del
 // drop. Isola la logica IPC/DOM dal componente presentational (MarkdownEditor).
-export function useImageDrop({ enabled, textareaRef, content, onInsert }: UseImageDropParams) {
+export function useImageDrop({ textareaRef, content, onInsert }: UseImageDropParams) {
   const [isDragging, setIsDragging] = useState(false);
 
   // Ref per leggere sempre i valori piu recenti dentro il listener Tauri
   // (registrato una sola volta al mount) senza doverlo ri-sottoscrivere
-  // ad ogni cambio di contenuto/stato editing.
+  // ad ogni cambio di contenuto.
   const contentRef = useRef(content);
-  const enabledRef = useRef(enabled);
   useEffect(() => {
     contentRef.current = content;
-    enabledRef.current = enabled;
-  }, [content, enabled]);
+  }, [content]);
 
   const isPointInsideTextarea = (x: number, y: number) => {
     const el = textareaRef.current;
@@ -120,15 +117,13 @@ export function useImageDrop({ enabled, textareaRef, content, onInsert }: UseIma
         const { payload } = event;
 
         if (payload.type === "over") {
-          setIsDragging(
-            enabledRef.current && isPointInsideTextarea(payload.position.x, payload.position.y),
-          );
+          setIsDragging(isPointInsideTextarea(payload.position.x, payload.position.y));
           return;
         }
 
         if (payload.type === "drop") {
           setIsDragging(false);
-          if (enabledRef.current && isPointInsideTextarea(payload.position.x, payload.position.y)) {
+          if (isPointInsideTextarea(payload.position.x, payload.position.y)) {
             const [firstPath] = payload.paths ?? [];
             if (firstPath) importImageFile(firstPath, payload.position.x, payload.position.y);
           }

@@ -64,10 +64,9 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
 
   const handleSaveCurrentView = useCallback(
     (name: string) => {
-      const vp = canvasRef.current?.getViewport();
-      if (vp) saveCurrentView(name, vp.centerValue, vp.pixelsPerDay);
+      if (viewport) saveCurrentView(name, viewport.centerValue, viewport.pixelsPerDay);
     },
-    [saveCurrentView],
+    [saveCurrentView, viewport],
   );
 
   const handleCreateEvent = useCallback(

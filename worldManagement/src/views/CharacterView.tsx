@@ -132,7 +132,7 @@ export const CharacterView: React.FC<CharacterViewProps> = ({
   // Lo zoom possiede il ref del contenitore scrollabile (serve al suo
   // listener "wheel"); il sottosistema PDF lo riusa in sola lettura per
   // interrogare i campi form gia renderizzati nel DOM.
-  const { scale, containerRef, zoomIn, zoomOut, zoomReset, setScale } = usePinchZoom();
+  const { scale, containerRef, zoomIn, zoomOut, zoomReset } = usePinchZoom();
 
   const {
     pdfArrayBuffer,
@@ -153,8 +153,8 @@ export const CharacterView: React.FC<CharacterViewProps> = ({
 
   // Reset dello zoom quando cambio scheda
   useEffect(() => {
-    setScale(1);
-  }, [selectedSheet?.id, setScale]);
+    zoomReset();
+  }, [selectedSheet?.id, zoomReset]);
 
   const handleSetVariant = async (variant: "pg" | "png") => {
     if (!selectedSheet || selectedSheet.sheet_variant === variant) return;
@@ -453,18 +453,17 @@ export const CharacterView: React.FC<CharacterViewProps> = ({
         )}
       </main>
 
-      <SystemModal
-        isOpen={isSystemModalOpen}
-        onClose={() => setIsSystemModalOpen(false)}
-        onSave={handleSaveSystem}
-      />
+      {isSystemModalOpen && (
+        <SystemModal onClose={() => setIsSystemModalOpen(false)} onSave={handleSaveSystem} />
+      )}
 
-      <NewSheetModal
-        isOpen={isNewSheetModalOpen}
-        systemName={systems.find((s) => s.id === activeSystemId)?.name}
-        onClose={() => setIsNewSheetModalOpen(false)}
-        onCreate={onCreateSheetWrapper}
-      />
+      {isNewSheetModalOpen && (
+        <NewSheetModal
+          systemName={systems.find((s) => s.id === activeSystemId)?.name}
+          onClose={() => setIsNewSheetModalOpen(false)}
+          onCreate={onCreateSheetWrapper}
+        />
+      )}
     </div>
   );
 };

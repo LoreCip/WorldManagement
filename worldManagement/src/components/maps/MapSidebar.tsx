@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from "react";
 import { Plus, Search } from "lucide-react";
 import { MapItem } from "../../types/map";
-import { buildMapHierarchy, flattenMapHierarchy } from "../../utils/mapHierarchy";
+import { flattenMapHierarchy } from "../../utils/mapHierarchy";
 import { colors, fonts, radii } from "../theme/theme";
 import { useLocalization } from "../../context/LocalizationContext";
 import { SidebarLayout } from "../common/SidebarLayout";
@@ -26,8 +26,7 @@ export const MapSidebar: React.FC<MapSidebarProps> = ({
   const [searchQuery, setSearchQuery] = useState("");
 
   const flatHierarchy = useMemo(() => {
-    const tree = buildMapHierarchy(maps);
-    return flattenMapHierarchy(tree);
+    return flattenMapHierarchy(maps);
   }, [maps]);
 
   const filteredHierarchy = useMemo(() => {

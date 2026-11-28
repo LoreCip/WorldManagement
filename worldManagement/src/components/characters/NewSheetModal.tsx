@@ -1,29 +1,22 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { colors, radii } from "../theme/theme";
 import { useLocalization } from "../../context/LocalizationContext";
 import { Modal } from "../common/Modal";
 import { Button } from "../common/Button";
 
 interface NewSheetModalProps {
-  isOpen: boolean;
   systemName?: string;
   onClose: () => void;
   onCreate: (name: string) => void;
 }
 
 export const NewSheetModal: React.FC<NewSheetModalProps> = ({
-  isOpen,
   systemName,
   onClose,
   onCreate,
 }) => {
   const { t } = useLocalization();
   const [name, setName] = useState("");
-
-  // Reset del campo ogni volta che il modal viene riaperto
-  useEffect(() => {
-    if (isOpen) setName("");
-  }, [isOpen]);
 
   const handleCreate = () => {
     if (!name.trim()) return;
@@ -38,7 +31,7 @@ export const NewSheetModal: React.FC<NewSheetModalProps> = ({
 
   return (
     <Modal
-      isOpen={isOpen}
+      isOpen
       onClose={onClose}
       width="420px"
       title={t("characters.sheetModal.newCharacter")}

@@ -9,7 +9,6 @@ export interface DrawerProps {
   onClose: () => void;
   title?: React.ReactNode;
   width?: string | number;
-  side?: "left" | "right";
   footer?: React.ReactNode;
   children: React.ReactNode;
 }
@@ -19,7 +18,6 @@ export const Drawer: React.FC<DrawerProps> = ({
   onClose,
   title,
   width = "320px",
-  side = "right",
   footer,
   children,
 }) => {
@@ -38,11 +36,6 @@ export const Drawer: React.FC<DrawerProps> = ({
 
   if (!isOpen) return null;
 
-  const borderStyle =
-    side === "right"
-      ? { borderLeft: `1px solid ${colors.borderSubtle}` }
-      : { borderRight: `1px solid ${colors.borderSubtle}` };
-
   return (
     <aside
       style={{
@@ -50,7 +43,7 @@ export const Drawer: React.FC<DrawerProps> = ({
         flexShrink: 0,
         height: "100%",
         minHeight: 0,
-        ...borderStyle,
+        borderLeft: `1px solid ${colors.borderSubtle}`,
         backgroundColor: colors.bgPanel,
         color: colors.textPrimary,
         padding: "1.3rem 1.1rem",
@@ -60,7 +53,7 @@ export const Drawer: React.FC<DrawerProps> = ({
         overflowY: "auto",
         boxSizing: "border-box",
         zIndex: Z_INDEX.drawer,
-        animation: `common-slide-in-${side} 0.15s ease-out`,
+        animation: "common-slide-in-right 0.15s ease-out",
       }}
     >
       {title && (

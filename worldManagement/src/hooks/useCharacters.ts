@@ -193,38 +193,12 @@ export function useCharacters() {
     [sheets, selectedSheet],
   );
 
-  const handleDeleteSystem = useCallback(
-    async (systemId: string) => {
-      const sys = systems.find((s) => s.id === systemId);
-      if (!sys) return;
-
-      if (sys.is_builtin) {
-        showToast(t("characters.hook.systemBuiltinProtected"), "error");
-        return;
-      }
-      if (!(await confirm(t("characters.hook.deleteSystemConfirm", { name: sys.name })))) return;
-
-      try {
-        await invokeOrThrow<void>("delete_game_system", { id: systemId });
-      } catch {
-        showToast(t("characters.hook.deleteSystemError"), "error");
-        return;
-      }
-
-      if (activeSystemId === systemId) setActiveSystemId(null);
-      await loadInitialData();
-      showToast(t("characters.hook.deleteSystemSuccess"), "success");
-    },
-    [systems, activeSystemId, loadInitialData, setActiveSystemId, t, showToast, confirm],
-  );
-
   return {
     systems,
     sheets,
     searchQuery,
     setSearchQuery,
     selectedSheet,
-    setSelectedSheet,
     isSystemModalOpen,
     setIsSystemModalOpen,
     isNewSheetModalOpen,
@@ -236,7 +210,6 @@ export function useCharacters() {
     createNewSheet,
     handleDeleteSheet,
     handleSaveSystem,
-    handleDeleteSystem,
     updateSheet,
   };
 }

@@ -260,19 +260,19 @@ export const MapView: React.FC<MapViewProps> = ({ onOpenArticle, initialMapId })
         )}
       </div>
 
-      <MapFormModal
-        mode="add"
-        isOpen={isAddMapOpen}
-        existingMaps={maps}
-        initialFilePath={droppedFilePath}
-        onClose={handleCloseModal}
-        onSaved={refreshMaps}
-      />
+      {isAddMapOpen && (
+        <MapFormModal
+          mode="add"
+          existingMaps={maps}
+          initialFilePath={droppedFilePath}
+          onClose={handleCloseModal}
+          onSaved={refreshMaps}
+        />
+      )}
 
-      {currentMapData && (
+      {currentMapData && isEditMapOpen && (
         <MapFormModal
           mode="edit"
-          isOpen={isEditMapOpen}
           currentMap={currentMapData.map}
           existingMaps={maps}
           onClose={() => setIsEditMapOpen(false)}

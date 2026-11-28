@@ -140,10 +140,7 @@ export function useCharacterSheetPdf({
   }, []);
 
   const handleSavePdf = useCallback(async () => {
-    if (!selectedSheet) {
-      console.warn("handleSavePdf chiamato senza una scheda selezionata.");
-      return;
-    }
+    if (!selectedSheet) return;
     if (!pristineBufferRef.current) {
       console.error(
         "Salvataggio PDF interrotto: il buffer del PDF non è ancora caricato in memoria.",
@@ -156,9 +153,6 @@ export function useCharacterSheetPdf({
       const pdfDoc = await PDFDocument.load(pristineBufferRef.current.slice(0));
       const form = pdfDoc.getForm();
 
-      let appliedCount = 0;
-      const failedFields: string[] = [];
-
       Object.entries(formDataRef.current).forEach(([fieldName, val]) => {
         try {
           if (typeof val === "boolean") {
@@ -169,17 +163,10 @@ export function useCharacterSheetPdf({
             const tf = form.getTextField(fieldName);
             tf.setText(String(val ?? ""));
           }
-          appliedCount++;
         } catch (fieldErr) {
-          failedFields.push(fieldName);
           console.warn(`Campo "${fieldName}" non trovato nel PDF:`, fieldErr);
         }
       });
-
-      console.log(
-        `Salvataggio PDF: ${appliedCount} campi applicati, ${failedFields.length} falliti.`,
-        failedFields,
-      );
 
       const updatedPdfBytes = await pdfDoc.save();
 
@@ -210,7 +197,6 @@ export function useCharacterSheetPdf({
         return;
       }
 
-      console.log("Salvataggio PDF completato con successo.");
       setIsDirty(false);
       showToast(t("characters.pdf.saveSuccess"), "success");
     } catch (err) {

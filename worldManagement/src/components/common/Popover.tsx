@@ -8,8 +8,6 @@ export interface PopoverProps {
   /** Elemento che apre/chiude il popover (bottone, icona...). */
   trigger: React.ReactNode;
   children: React.ReactNode;
-  align?: "left" | "right";
-  width?: string | number;
 }
 
 // Dropdown posizionato sotto il trigger, con click-outside ed ESC per
@@ -19,8 +17,6 @@ export const Popover: React.FC<PopoverProps> = ({
   onClose,
   trigger,
   children,
-  align = "right",
-  width = "220px",
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
 
@@ -48,8 +44,6 @@ export const Popover: React.FC<PopoverProps> = ({
     };
   }, [isOpen, onClose]);
 
-  const alignStyle = align === "right" ? { right: 0 } : { left: 0 };
-
   return (
     <div ref={containerRef} style={{ position: "relative", display: "inline-flex" }}>
       {trigger}
@@ -58,12 +52,12 @@ export const Popover: React.FC<PopoverProps> = ({
           style={{
             position: "absolute",
             top: "calc(100% + 6px)",
-            ...alignStyle,
+            right: 0,
             backgroundColor: colors.bgPanel,
             border: `1px solid ${colors.borderSubtle}`,
             borderRadius: radii.md,
             padding: "0.6rem",
-            minWidth: width,
+            minWidth: "220px",
             zIndex: Z_INDEX.popover,
             display: "flex",
             flexDirection: "column",

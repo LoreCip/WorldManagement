@@ -4,13 +4,12 @@ import { useLocalization } from "../../context/LocalizationContext";
 import { Modal } from "./Modal";
 import { Button } from "./Button";
 
-type ConfirmFn = (message: string, title?: string) => Promise<boolean>;
+type ConfirmFn = (message: string) => Promise<boolean>;
 
 const ConfirmContext = createContext<ConfirmFn | null>(null);
 
 interface PendingConfirm {
   message: string;
-  title?: string;
   resolve: (value: boolean) => void;
 }
 
@@ -22,9 +21,9 @@ export const ConfirmProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const { t } = useLocalization();
   const [pending, setPending] = useState<PendingConfirm | null>(null);
 
-  const confirm = useCallback<ConfirmFn>((message, title) => {
+  const confirm = useCallback<ConfirmFn>((message) => {
     return new Promise<boolean>((resolve) => {
-      setPending({ message, title, resolve });
+      setPending({ message, resolve });
     });
   }, []);
 
@@ -40,7 +39,7 @@ export const ConfirmProvider: React.FC<{ children: React.ReactNode }> = ({ child
         isOpen={pending !== null}
         onClose={() => resolvePending(false)}
         width="380px"
-        title={pending?.title ?? t("common.confirm")}
+        title={t("common.confirm")}
         footer={
           <>
             <Button variant="secondary" onClick={() => resolvePending(false)}>

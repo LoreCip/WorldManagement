@@ -77,13 +77,6 @@ export interface GraphView {
   positions: Record<string, { x: number; y: number }>;
 }
 
-export const SYMMETRIC_RELATION_TYPES: RelationType[] = [
-  "spouse",
-  "sibling",
-  "ally",
-  "rival",
-  "custom",
-];
 export const GENEALOGY_RELATION_TYPES: RelationType[] = [
   "parent_child",
   "descendant_gap",

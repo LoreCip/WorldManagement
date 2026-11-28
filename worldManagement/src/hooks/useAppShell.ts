@@ -1,5 +1,4 @@
 import { useCallback, useState } from "react";
-import { HubModuleKey } from "../views/HubView";
 
 export type ActiveTab =
   "hub" | "wiki" | "maps" | "characters" | "timeline" | "relations" | "settings";
@@ -55,13 +54,6 @@ export function useAppShell() {
     [handleTabChange],
   );
 
-  const handleHubNavigate = useCallback(
-    (tab: HubModuleKey) => {
-      handleTabChange(tab);
-    },
-    [handleTabChange],
-  );
-
   return {
     activeTab,
     selectedArticleId,
@@ -73,6 +65,5 @@ export function useAppShell() {
     handleOpenArticle,
     handleOpenCharacterSheet,
     handleOpenMap,
-    handleHubNavigate,
   };
 }

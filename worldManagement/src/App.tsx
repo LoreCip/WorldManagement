@@ -65,7 +65,6 @@ export default function App() {
     handleOpenArticle,
     handleOpenCharacterSheet,
     handleOpenMap,
-    handleHubNavigate,
   } = useAppShell();
 
   return (
@@ -124,7 +123,7 @@ export default function App() {
       <div style={{ flex: 1, display: "flex", overflow: "hidden" }}>
         {activeTab === "hub" && (
           <HubView
-            onNavigate={handleHubNavigate}
+            onNavigate={handleTabChange}
             onOpenSettings={() => handleTabChange("settings")}
           />
         )}

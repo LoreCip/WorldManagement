@@ -1,69 +1,16 @@
 import { MapItem } from "../types/map";
 
-export interface HierarchicalMapNode {
-  map: MapItem;
-  level: number;
-  children: HierarchicalMapNode[];
-}
+const isRoot = (m: MapItem) => !m.parent_map_id?.trim();
 
-export interface FlatMapItem {
-  map: MapItem;
-  level: number;
-  isLast: boolean;
-  ancestorsHasMore: boolean[]; // true se per quel livello c'è ancora un fratello successivo
-}
+export const getTopLevelMap = (maps: MapItem[]): MapItem | null =>
+  maps.find(isRoot) ?? maps[0] ?? null;
 
-const getParentId = (map: MapItem): string | null => {
-  if (!map.parent_map_id || map.parent_map_id.trim() === "") {
-    return null;
-  }
-  return map.parent_map_id;
-};
-
-export const getTopLevelMap = (maps: MapItem[]): MapItem | null => {
-  if (maps.length === 0) return null;
-  const rootMap = maps.find((m) => !m.parent_map_id || m.parent_map_id.trim() === "");
-  return rootMap || maps[0];
-};
-
-export const buildMapHierarchy = (maps: MapItem[]): HierarchicalMapNode[] => {
-  const rootMaps = maps.filter((m) => getParentId(m) === null);
-
-  const buildNode = (map: MapItem, currentLevel: number): HierarchicalMapNode => {
-    const childMaps = maps.filter((m) => getParentId(m) === map.id);
-    return {
-      map,
-      level: currentLevel,
-      children: childMaps.map((child) => buildNode(child, currentLevel + 1)),
-    };
-  };
-
-  return rootMaps.map((root) => buildNode(root, 0));
-};
-
+/** Mappe in ordine ad albero (genitore prima dei figli), con livello di annidamento. */
 export const flattenMapHierarchy = (
-  nodes: HierarchicalMapNode[],
-  ancestorsHasMore: boolean[] = [],
-): FlatMapItem[] => {
-  let result: FlatMapItem[] = [];
-
-  nodes.forEach((node, index) => {
-    const isLastChild = index === nodes.length - 1;
-    // Se NON è l'ultimo figlio, significa che quel livello ha ancora fratelli dopo
-    const hasMore = !isLastChild;
-
-    result.push({
-      map: node.map,
-      level: node.level,
-      isLast: isLastChild,
-      ancestorsHasMore: ancestorsHasMore,
-    });
-
-    if (node.children.length > 0) {
-      // I figli ereditano la storia di tutti i livelli superiori
-      result = result.concat(flattenMapHierarchy(node.children, [...ancestorsHasMore, hasMore]));
-    }
-  });
-
-  return result;
-};
+  maps: MapItem[],
+  parentId: string | null = null,
+  level = 0,
+): { map: MapItem; level: number }[] =>
+  maps
+    .filter((m) => (parentId === null ? isRoot(m) : m.parent_map_id === parentId))
+    .flatMap((map) => [{ map, level }, ...flattenMapHierarchy(maps, map.id, level + 1)]);

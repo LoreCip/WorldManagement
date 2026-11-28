@@ -32,10 +32,3 @@ pub fn save_setting(state: State<'_, DbState>, key: String, value: String) -> Re
     Ok(())
 }
 
-#[tauri::command]
-pub fn delete_setting(state: State<'_, DbState>, key: String) -> Result<(), String> {
-    let conn = state.0.lock().map_str()?;
-    conn.execute("DELETE FROM app_settings WHERE key = ?1", [&key])
-        .map_str()?;
-    Ok(())
-}

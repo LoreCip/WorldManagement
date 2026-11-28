@@ -245,16 +245,6 @@ pub fn get_all_graph_views(state: State<'_, DbState>) -> Result<Vec<GraphView>, 
 }
 
 #[tauri::command]
-pub fn get_graph_view_by_id(state: State<'_, DbState>, id: String) -> Result<GraphView, String> {
-    let conn = state.0.lock().map_str()?;
-    conn.query_row(
-        &format!("SELECT {} FROM graph_views WHERE id = ?1", VIEW_COLUMNS),
-        [&id],
-        row_to_view,
-    ).map_str()
-}
-
-#[tauri::command]
 pub fn save_graph_view(state: State<'_, DbState>, mut view: GraphView) -> Result<String, String> {
     let conn = state.0.lock().map_str()?;
 

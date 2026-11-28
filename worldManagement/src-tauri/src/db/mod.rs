@@ -206,48 +206,34 @@ pub fn init_database(conn: &Connection) -> Result<(), rusqlite::Error> {
     )?;
 
     ensure_default_game_systems_exist(conn)?;
-    ensure_sheet_variant_column_exists(conn)?;
-    ensure_timeline_category_column_exists(conn)?;
+    // Migrazioni per DB creati prima che queste colonne esistessero.
+    // category_id senza REFERENCES: SQLite non la applica in modo affidabile
+    // via ALTER TABLE su tabelle gia popolate ("soft link", come map_portals.article_id).
+    add_column_if_missing(conn, "character_sheets", "sheet_variant", "TEXT NOT NULL DEFAULT 'pg'")?;
+    add_column_if_missing(conn, "timeline_events", "category_id", "TEXT")?;
+    add_column_if_missing(conn, "graph_nodes", "linked_view_id", "TEXT")?;
+    add_column_if_missing(conn, "graph_edges", "source_handle", "TEXT")?;
+    add_column_if_missing(conn, "graph_edges", "target_handle", "TEXT")?;
+    add_column_if_missing(conn, "graph_edges", "description", "TEXT")?;
     ensure_default_timeline_categories_exist(conn)?;
     ensure_campaign_settings_row_exists(conn)?;
-    ensure_graph_nodes_linked_view_column_exists(conn)?;
-    ensure_graph_edges_handle_columns_exist(conn)?;
     Ok(())
 }
 
-pub fn ensure_graph_nodes_linked_view_column_exists(
+fn add_column_if_missing(
     conn: &Connection,
+    table: &str,
+    column: &str,
+    ddl: &str,
 ) -> Result<(), rusqlite::Error> {
-    let mut stmt = conn.prepare("PRAGMA table_info(graph_nodes)")?;
-    let column_exists = stmt
+    let exists = conn
+        .prepare(&format!("PRAGMA table_info({table})"))?
         .query_map([], |row| row.get::<_, String>(1))?
         .filter_map(|r| r.ok())
-        .any(|col_name| col_name == "linked_view_id");
-
-    if !column_exists {
-        conn.execute("ALTER TABLE graph_nodes ADD COLUMN linked_view_id TEXT", [])?;
+        .any(|c| c == column);
+    if !exists {
+        conn.execute(&format!("ALTER TABLE {table} ADD COLUMN {column} {ddl}"), [])?;
     }
-
-    Ok(())
-}
-
-pub fn ensure_graph_edges_handle_columns_exist(conn: &Connection) -> Result<(), rusqlite::Error> {
-    let mut stmt = conn.prepare("PRAGMA table_info(graph_edges)")?;
-    let existing: Vec<String> = stmt
-        .query_map([], |row| row.get::<_, String>(1))?
-        .filter_map(|r| r.ok())
-        .collect();
-
-    if !existing.iter().any(|c| c == "source_handle") {
-        conn.execute("ALTER TABLE graph_edges ADD COLUMN source_handle TEXT", [])?;
-    }
-    if !existing.iter().any(|c| c == "target_handle") {
-        conn.execute("ALTER TABLE graph_edges ADD COLUMN target_handle TEXT", [])?;
-    }
-    if !existing.iter().any(|c| c == "description") {
-        conn.execute("ALTER TABLE graph_edges ADD COLUMN description TEXT", [])?;
-    }
-
     Ok(())
 }
 
@@ -256,44 +242,6 @@ pub fn ensure_campaign_settings_row_exists(conn: &Connection) -> Result<(), rusq
         "INSERT OR IGNORE INTO campaign_settings (id, current_date_value) VALUES (1, NULL)",
         [],
     )?;
-    Ok(())
-}
-
-pub fn ensure_sheet_variant_column_exists(conn: &Connection) -> Result<(), rusqlite::Error> {
-    let mut stmt = conn.prepare("PRAGMA table_info(character_sheets)")?;
-    let column_exists = stmt
-        .query_map([], |row| row.get::<_, String>(1))?
-        .filter_map(|r| r.ok())
-        .any(|col_name| col_name == "sheet_variant");
-
-    if !column_exists {
-        conn.execute(
-            "ALTER TABLE character_sheets ADD COLUMN sheet_variant TEXT NOT NULL DEFAULT 'pg'",
-            [],
-        )?;
-    }
-
-    Ok(())
-}
-
-/// Migrazione: aggiunge category_id a timeline_events per i DB creati in fase 1.
-/// Niente REFERENCES via ALTER TABLE (SQLite non la applica in modo affidabile
-/// su tabelle già popolate) — stesso approccio "soft link" già usato per
-/// map_portals.article_id.
-pub fn ensure_timeline_category_column_exists(conn: &Connection) -> Result<(), rusqlite::Error> {
-    let mut stmt = conn.prepare("PRAGMA table_info(timeline_events)")?;
-    let column_exists = stmt
-        .query_map([], |row| row.get::<_, String>(1))?
-        .filter_map(|r| r.ok())
-        .any(|col_name| col_name == "category_id");
-
-    if !column_exists {
-        conn.execute(
-            "ALTER TABLE timeline_events ADD COLUMN category_id TEXT",
-            [],
-        )?;
-    }
-
     Ok(())
 }
 

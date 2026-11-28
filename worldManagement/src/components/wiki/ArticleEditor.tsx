@@ -244,7 +244,6 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
           <MarkdownEditor
             value={article.content || ""}
             onChange={(content) => onChange({ ...article, content })}
-            isActive={isEditing}
           />
         ) : (
           <MarkdownPreview content={article.content || ""} onNavigateToTitle={onNavigateToTitle} />

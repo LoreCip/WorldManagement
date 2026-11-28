@@ -8,7 +8,6 @@ import { Button } from "../common/Button";
 
 export interface CharacterNodeFlowData extends Record<string, unknown> {
   node: GraphNodeData;
-  factionColor?: string;
   onOpenDrawer: (nodeId: string) => void;
   /** Se il nodo ha un linkedViewId, permette di saltare direttamente
    *  alla vista collegata cliccando il badge 🔗 (senza aprire il drawer). */
@@ -96,9 +95,9 @@ const PortalBadge: React.FC<{
 
 export const CharacterNode: React.FC<NodeProps> = ({ data, selected }) => {
   const { t } = useLocalization();
-  const { node, factionColor, onOpenDrawer, onNavigateToView } = data as CharacterNodeFlowData;
+  const { node, onOpenDrawer, onNavigateToView } = data as CharacterNodeFlowData;
 
-  const accent = factionColor ?? (node.type === "character" ? colors.crimson : colors.gold);
+  const accent = node.type === "character" ? colors.crimson : colors.gold;
 
   // --- Stato "Unknown": silhouette sbiadita con punto di domanda ---
   if (node.type === "unknown") {

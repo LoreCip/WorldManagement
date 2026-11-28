@@ -6,18 +6,16 @@ import { useImageDrop } from "../../hooks/useImageDrop";
 interface MarkdownEditorProps {
   value: string;
   onChange: (content: string) => void;
-  isActive: boolean;
 }
 
 // Editor Markdown puro: textarea + drop di immagini. La logica IPC
 // (salvataggio immagine, calcolo del punto di inserimento) vive in
 // useImageDrop; questo componente resta presentational/controllato.
-export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({ value, onChange, isActive }) => {
+export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({ value, onChange }) => {
   const { t } = useLocalization();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const { isDragging } = useImageDrop({
-    enabled: isActive,
     textareaRef,
     content: value,
     onInsert: onChange,

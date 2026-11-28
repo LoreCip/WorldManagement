@@ -140,7 +140,6 @@ export function useWiki() {
 
   const handleNavigateToTitle = useCallback(
     async (title: string) => {
-      console.log("navigateToTitle chiamato con:", title);
       const cleanTitle = title.trim().toLowerCase();
 
       // 1. Cerca prima tra gli articoli gia caricati in memoria
@@ -151,15 +150,8 @@ export function useWiki() {
         target = allArticles?.find((a) => a.title.trim().toLowerCase() === cleanTitle);
       }
 
-      console.log(
-        "navigateToTitle: match trovato?",
-        target ? target.id : "NESSUNO",
-        "articoli in memoria:",
-        articles.length,
-      );
       if (target) {
         await handleSelectArticle(target.id);
-        console.log("navigateToTitle: handleSelectArticle completato per id", target.id);
         return;
       }
 

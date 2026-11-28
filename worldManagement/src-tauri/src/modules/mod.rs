@@ -11,7 +11,6 @@ pub fn register_commands() -> impl Fn(tauri::ipc::Invoke) -> bool {
         // Settings
         settings::commands::get_all_settings,
         settings::commands::save_setting,
-        settings::commands::delete_setting,
         // Worlds
         worlds::commands::list_worlds,
         worlds::commands::get_active_world,
@@ -54,8 +53,6 @@ pub fn register_commands() -> impl Fn(tauri::ipc::Invoke) -> bool {
         timeline::commands::get_all_timeline_events,
         timeline::commands::get_timeline_event_by_id,
         timeline::commands::delete_timeline_event,
-        timeline::commands::get_timeline_events_by_article,
-        timeline::commands::get_timeline_events_by_map,
         timeline::commands::get_timeline_categories,
         timeline::commands::save_timeline_category,
         timeline::commands::delete_timeline_category,
@@ -76,7 +73,6 @@ pub fn register_commands() -> impl Fn(tauri::ipc::Invoke) -> bool {
         relations::commands::save_graph_edge,
         relations::commands::delete_graph_edge,
         relations::commands::get_all_graph_views,
-        relations::commands::get_graph_view_by_id,
         relations::commands::save_graph_view,
         relations::commands::delete_graph_view,
         relations::commands::update_graph_view_positions

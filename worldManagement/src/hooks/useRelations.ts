@@ -6,7 +6,6 @@ import {
   GraphView,
   GraphViewType,
   NodeType,
-  RelationType,
 } from "../types/relations";
 
 const EMPTY_VIEW = (type: GraphViewType): GraphView => ({
@@ -89,17 +88,6 @@ export function useRelations() {
       await loadAll();
     },
     [currentViewId, loadAll],
-  );
-
-  const renameView = useCallback(
-    async (view: GraphView, title: string, description?: string) => {
-      const result = await invokeSafe<string>("save_graph_view", {
-        view: { ...view, title, description },
-      });
-      if (result === null) return;
-      await loadAll();
-    },
-    [loadAll],
   );
 
   // Persistenza posizioni con debounce: durante il drag sul canvas evitiamo
@@ -257,25 +245,9 @@ export function useRelations() {
     [loadAll],
   );
 
-  /** Rimuove l'arco solo dalla vista corrente, senza cancellarlo dal grafo globale
-   *  (utile se lo stesso arco è condiviso da più viste, es. genealogy + network). */
-  const removeEdgeFromView = useCallback(
-    async (id: string) => {
-      if (!currentView) return;
-      const updated: GraphView = {
-        ...currentView,
-        edgeIds: currentView.edgeIds.filter((e) => e !== id),
-      };
-      await invokeSafe<string>("save_graph_view", { view: updated });
-      await loadAll();
-    },
-    [currentView, loadAll],
-  );
-
   const findEdgeBetween = useCallback(
-    (nodeAId: string, nodeBId: string, excludeEdgeId?: string) => {
+    (nodeAId: string, nodeBId: string) => {
       return edges.find((e) => {
-        if (excludeEdgeId && e.id === excludeEdgeId) return false;
         const sameDirection = e.sourceNodeId === nodeAId && e.targetNodeId === nodeBId;
         const oppositeDirection = e.sourceNodeId === nodeBId && e.targetNodeId === nodeAId;
         return sameDirection || oppositeDirection;
@@ -297,7 +269,6 @@ export function useRelations() {
 
     createView,
     deleteView,
-    renameView,
     updateViewPositionsLocal,
 
     saveNode,
@@ -309,12 +280,6 @@ export function useRelations() {
 
     saveEdge,
     deleteEdge,
-    removeEdgeFromView,
     findEdgeBetween,
-
-    reload: loadAll,
   };
 }
-
-export type UseRelationsReturn = ReturnType<typeof useRelations>;
-export type { RelationType };
