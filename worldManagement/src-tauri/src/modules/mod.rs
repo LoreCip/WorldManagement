@@ -43,10 +43,9 @@ pub fn register_commands() -> impl Fn(tauri::ipc::Invoke) -> bool {
         characters::commands::delete_game_system,
         characters::commands::get_character_sheets,
         characters::commands::save_character_sheet,
-        characters::commands::save_character_pdf,
         characters::commands::delete_character_sheet,
         characters::commands::export_character_pdf,
-        characters::commands::load_sheet_pdf_bytes,
+        characters::commands::load_pdf_template,
         characters::commands::upload_pdf_template,
         // Timeline
         timeline::commands::save_timeline_event,

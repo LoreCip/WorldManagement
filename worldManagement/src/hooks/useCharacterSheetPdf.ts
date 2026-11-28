@@ -7,6 +7,7 @@ import { useToast } from "../components/common/Toast";
 import { CharacterSheet, SheetVariant } from "../types/character";
 
 type FormFieldValue = string | boolean;
+type FormData = Record<string, FormFieldValue>;
 
 interface UseCharacterSheetPdfParams {
   selectedSheet: CharacterSheet | null;
@@ -20,12 +21,50 @@ interface UseCharacterSheetPdfParams {
   containerRef: React.RefObject<HTMLDivElement | null>;
 }
 
-const pdfCacheKey = (sheetId: string, variant: string) => `${sheetId}::${variant}`;
+const parseFormData = (json?: string | null): FormData => {
+  try {
+    return json ? JSON.parse(json) : {};
+  } catch {
+    return {};
+  }
+};
 
-// Incapsula tutto il sottosistema PDF di una scheda: caricamento/cache dei
-// bytes, sincronizzazione dei valori dei campi form con il DOM renderizzato
-// da react-pdf, salvataggio (pdf-lib + IPC) ed export. Nessun rendering
-// proprio: la view resta responsabile solo della composizione JSX.
+// Template letti una volta per nome file. Restituisce sempre una copia:
+// react-pdf e pdf-lib possono "staccare" l'ArrayBuffer che ricevono.
+async function loadTemplate(cache: Map<string, ArrayBuffer>, filename: string) {
+  let buffer = cache.get(filename);
+  if (!buffer) {
+    buffer =
+      (await invokeSafe<ArrayBuffer>("load_pdf_template", { templateFilename: filename })) ??
+      undefined;
+    if (buffer) cache.set(filename, buffer);
+  }
+  return buffer ? buffer.slice(0) : null;
+}
+
+// Compila i campi del template con i valori della scheda (per l'export).
+async function fillTemplate(template: ArrayBuffer, values: FormData) {
+  const pdfDoc = await PDFDocument.load(template);
+  const form = pdfDoc.getForm();
+  for (const [name, val] of Object.entries(values)) {
+    try {
+      if (typeof val === "boolean") {
+        const cb = form.getCheckBox(name);
+        if (val) cb.check();
+        else cb.uncheck();
+      } else {
+        form.getTextField(name).setText(String(val ?? ""));
+      }
+    } catch {
+      console.warn(`Campo "${name}" non trovato nel PDF.`);
+    }
+  }
+  return pdfDoc.save();
+}
+
+// Sottosistema PDF di una scheda. I valori stanno solo in data_json: il PDF
+// mostrato e il template del sistema, con i campi ripopolati dal DOM dopo il
+// render; all'export il template viene compilato con pdf-lib.
 export function useCharacterSheetPdf({
   selectedSheet,
   activeVariant,
@@ -39,9 +78,8 @@ export function useCharacterSheetPdf({
   const [numPages, setNumPages] = useState<number>(0);
   const [isDirty, setIsDirty] = useState(false);
 
-  const formDataRef = useRef<Record<string, FormFieldValue>>({});
-  const pristineBufferRef = useRef<ArrayBuffer | null>(null);
-  const pdfCacheRef = useRef<Map<string, ArrayBuffer>>(new Map());
+  const formDataRef = useRef<FormData>({});
+  const templateCacheRef = useRef(new Map<string, ArrayBuffer>());
 
   useEffect(() => {
     if (!isDirty) return;
@@ -54,54 +92,19 @@ export function useCharacterSheetPdf({
   }, [isDirty]);
 
   useEffect(() => {
+    formDataRef.current = parseFormData(selectedSheet?.data_json);
+    setIsDirty(false);
+    if (!selectedSheet) {
+      setPdfArrayBuffer(null);
+      return;
+    }
+
     let cancelled = false;
-
-    const loadPdfBytes = async () => {
-      if (!selectedSheet) {
-        setPdfArrayBuffer(null);
-        formDataRef.current = {};
-        pristineBufferRef.current = null;
-        setIsDirty(false);
-        return;
-      }
-
-      let initialData: Record<string, FormFieldValue> = {};
-      try {
-        if (selectedSheet.data_json) initialData = JSON.parse(selectedSheet.data_json);
-      } catch {
-        initialData = {};
-      }
-      formDataRef.current = initialData;
-      setIsDirty(false);
-
-      const cacheKey = pdfCacheKey(selectedSheet.id, activeVariant);
-      const cached = pdfCacheRef.current.get(cacheKey);
-
-      let buffer: ArrayBuffer | null;
-      if (cached) {
-        buffer = cached.slice(0);
-      } else {
-        buffer = await invokeSafe<ArrayBuffer>("load_sheet_pdf_bytes", {
-          sheetId: selectedSheet.id,
-          variant: activeVariant,
-          templateFilename: pdfTemplateFilename,
-        });
-        if (buffer) pdfCacheRef.current.set(cacheKey, buffer.slice(0));
-      }
-
+    loadTemplate(templateCacheRef.current, pdfTemplateFilename).then((buffer) => {
       if (cancelled) return;
-
-      if (!buffer) {
-        console.error("Errore caricamento PDF per la scheda:", selectedSheet.id);
-        setPdfArrayBuffer(null);
-        return;
-      }
-
-      pristineBufferRef.current = buffer.slice(0);
+      if (!buffer) console.error("Template PDF non trovato:", pdfTemplateFilename);
       setPdfArrayBuffer(buffer);
-    };
-
-    loadPdfBytes();
+    });
     return () => {
       cancelled = true;
     };
@@ -141,70 +144,20 @@ export function useCharacterSheetPdf({
 
   const handleSavePdf = useCallback(async () => {
     if (!selectedSheet) return;
-    if (!pristineBufferRef.current) {
-      console.error(
-        "Salvataggio PDF interrotto: il buffer del PDF non è ancora caricato in memoria.",
-      );
-      showToast(t("characters.pdf.notLoaded"), "error");
+    const saved = await updateSheet({
+      id: selectedSheet.id,
+      data_json: JSON.stringify(formDataRef.current),
+      sheet_variant: activeVariant,
+    });
+    if (!saved) {
+      showToast(t("characters.pdf.sheetSaveError"), "error");
       return;
     }
-
-    try {
-      const pdfDoc = await PDFDocument.load(pristineBufferRef.current.slice(0));
-      const form = pdfDoc.getForm();
-
-      Object.entries(formDataRef.current).forEach(([fieldName, val]) => {
-        try {
-          if (typeof val === "boolean") {
-            const cb = form.getCheckBox(fieldName);
-            if (val) cb.check();
-            else cb.uncheck();
-          } else {
-            const tf = form.getTextField(fieldName);
-            tf.setText(String(val ?? ""));
-          }
-        } catch (fieldErr) {
-          console.warn(`Campo "${fieldName}" non trovato nel PDF:`, fieldErr);
-        }
-      });
-
-      const updatedPdfBytes = await pdfDoc.save();
-
-      const pdfSaved = await invokeSafe<boolean>("save_character_pdf", {
-        sheetId: selectedSheet.id,
-        variant: activeVariant,
-        pdfBytes: Array.from(updatedPdfBytes),
-      });
-      if (pdfSaved === null) {
-        console.error(
-          "Salvataggio PDF interrotto: save_character_pdf ha restituito null (vedi il log IPC sopra per il motivo).",
-        );
-        showToast(t("characters.pdf.saveError"), "error");
-        return;
-      }
-
-      const jsonStr = JSON.stringify(formDataRef.current);
-      const success = await updateSheet({
-        id: selectedSheet.id,
-        data_json: jsonStr,
-        sheet_variant: activeVariant,
-      });
-      if (!success) {
-        console.error(
-          "Salvataggio PDF interrotto: updateSheet (save_character_sheet) ha restituito false.",
-        );
-        showToast(t("characters.pdf.sheetSaveError"), "error");
-        return;
-      }
-
-      setIsDirty(false);
-      showToast(t("characters.pdf.saveSuccess"), "success");
-    } catch (err) {
-      console.error("Errore durante il salvataggio:", err);
-      showToast(t("characters.pdf.saveException", { error: String(err) }), "error");
-    }
+    setIsDirty(false);
+    showToast(t("characters.pdf.saveSuccess"), "success");
   }, [selectedSheet, activeVariant, updateSheet, t, showToast]);
 
+  // Esporta i valori attualmente a schermo (anche se non ancora salvati).
   const handleExportPdf = useCallback(async () => {
     if (!selectedSheet) return;
 
@@ -216,19 +169,24 @@ export function useCharacterSheetPdf({
     });
     if (!savePath) return;
 
-    const exported = await invokeOk("export_character_pdf", {
-      sheetId: selectedSheet.id,
-      variant: activeVariant,
-      templateFilename: pdfTemplateFilename,
-      outputPath: savePath,
-    });
-
-    if (!exported) {
-      showToast(t("characters.pdf.exportError"), "error");
-      return;
+    let exported = false;
+    try {
+      const template = await loadTemplate(templateCacheRef.current, pdfTemplateFilename);
+      if (template) {
+        const pdfBytes = await fillTemplate(template, formDataRef.current);
+        exported = await invokeOk("export_character_pdf", {
+          outputPath: savePath,
+          pdfBytes: Array.from(pdfBytes),
+        });
+      }
+    } catch (err) {
+      console.error("Errore durante l'export del PDF:", err);
     }
 
-    showToast(t("characters.pdf.exportSuccess"), "success");
+    showToast(
+      t(exported ? "characters.pdf.exportSuccess" : "characters.pdf.exportError"),
+      exported ? "success" : "error",
+    );
   }, [selectedSheet, activeVariant, pdfTemplateFilename, t, showToast]);
 
   return {

@@ -25,14 +25,12 @@ pub fn world_paths(app_dir: &Path, world_id: &str) -> AppPaths {
     AppPaths {
         media_dir: wdir.join("media"),
         templates_dir: wdir.join("sheetTemplates"),
-        sheets_dir: wdir.join("savedSheets"),
     }
 }
 
 pub fn ensure_world_dirs(paths: &AppPaths, default_pdf_bytes: &[u8]) -> std::io::Result<()> {
     fs::create_dir_all(&paths.media_dir)?;
     fs::create_dir_all(&paths.templates_dir)?;
-    fs::create_dir_all(&paths.sheets_dir)?;
 
     let target_pdf = paths.templates_dir.join("DnD_5E_pg.pdf");
     if !target_pdf.exists() {
@@ -91,7 +89,6 @@ fn migrate_legacy_world(app_dir: &Path, legacy_db: &Path) -> std::io::Result<Wor
     for (src_name, dst_name) in [
         ("media", "media"),
         ("sheetTemplates", "sheetTemplates"),
-        ("savedSheets", "savedSheets"),
     ] {
         let src = app_dir.join(src_name);
         if src.exists() {

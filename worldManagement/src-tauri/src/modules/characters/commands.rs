@@ -1,5 +1,4 @@
 use crate::modules::characters::models::*;
-use crate::services::AppPaths;
 use crate::services::AppPathsState;
 use crate::services::DbState;
 use crate::utils::ResultExt;
@@ -10,16 +9,6 @@ use tauri::ipc::Response;
 use tauri::State;
 use uuid::Uuid;
 
-/// Rifiuta valori che potrebbero alterare la posizione di un path costruito a partire
-/// da un argomento IPC (separatori di percorso, ".." o valori vuoti).
-fn sanitize_path_component(value: &str, field_name: &str) -> Result<(), String> {
-    if value.is_empty() || value == "." || value == ".." || value.contains('/') || value.contains('\\')
-    {
-        return Err(format!("Valore non valido per '{}'.", field_name));
-    }
-    Ok(())
-}
-
 /// Riduce un nome file arbitrario al solo componente "file name", scartando
 /// qualunque parte di percorso (protegge da path traversal via "../").
 fn sanitize_filename(value: &str, field_name: &str) -> Result<PathBuf, String> {
@@ -29,123 +18,29 @@ fn sanitize_filename(value: &str, field_name: &str) -> Result<PathBuf, String> {
     Ok(PathBuf::from(name))
 }
 
-/// Risolve il path del PDF compilato salvato per una scheda+variante.
-/// Ordine di ricerca: "<id>_<variant>.pdf" -> (solo se variant == "pg") "<id>.pdf" legacy -> None.
-fn resolve_saved_pdf_path(
-    paths: &AppPaths,
-    sheet_id: &str,
-    variant: &str,
-) -> Result<Option<PathBuf>, String> {
-    sanitize_path_component(sheet_id, "sheet_id")?;
-    sanitize_path_component(variant, "variant")?;
-
-    let variant_path = paths
-        .sheets_dir
-        .join(format!("{}_{}.pdf", sheet_id, variant));
-    if variant_path.exists() {
-        return Ok(Some(variant_path));
-    }
-
-    if variant == "pg" {
-        let legacy_path = paths.sheets_dir.join(format!("{}.pdf", sheet_id));
-        if legacy_path.exists() {
-            return Ok(Some(legacy_path));
-        }
-    }
-
-    Ok(None)
-}
-
 // ==========================================
 // PDF MANAGEMENT COMMANDS
 // ==========================================
 
+/// Byte grezzi di un template PDF (i valori della scheda stanno in data_json e
+/// vengono applicati dal frontend). Response evita di serializzare il Vec<u8> in JSON.
 #[tauri::command]
-pub async fn load_sheet_pdf_bytes(
-    sheet_id: String,
-    variant: String,
+pub async fn load_pdf_template(
     template_filename: String,
     paths_state: State<'_, AppPathsState>,
 ) -> Result<Response, String> {
     let paths = paths_state.0.lock().map_str()?.clone();
-    // 1. Prova prima a cercare il PDF specifico salvato per questa scheda+variante
-    // 2. Se non esiste, fallback sul file predefinito per il sistema di gioco
-    let target_path = match resolve_saved_pdf_path(&paths, &sheet_id, &variant)? {
-        Some(p) => p,
-        None => {
-            let safe_template = sanitize_filename(&template_filename, "template_filename")?;
-            paths.templates_dir.join(safe_template)
-        }
-    };
-
-    if !target_path.exists() {
-        return Err(format!(
-            "Impossibile trovare sia il PDF della scheda che il template di default in: {:?}",
-            target_path
-        ));
-    }
-
-    // 3. Ritorna i byte grezzi del file: bypassa la serializzazione JSON
-    // (che per un Vec<u8> lo trasformerebbe in un enorme array di numeri).
-    let bytes = fs::read(&target_path)
-        .map_err(|e| format!("Errore durante la lettura del file PDF: {}", e))?;
-
+    let path = paths.templates_dir.join(sanitize_filename(&template_filename, "template_filename")?);
+    let bytes = fs::read(&path)
+        .map_err(|e| format!("Impossibile leggere il template PDF {:?}: {}", path, e))?;
     Ok(Response::new(bytes))
 }
 
+/// Scrive il PDF compilato dal frontend nel percorso scelto dall'utente nel dialog di salvataggio.
 #[tauri::command]
-pub fn save_character_pdf(
-    sheet_id: String,
-    variant: String,
-    pdf_bytes: Vec<u8>,
-    paths_state: State<'_, AppPathsState>,
-) -> Result<bool, String>  {
-    let paths = paths_state.0.lock().map_str()?.clone();
-    sanitize_path_component(&sheet_id, "sheet_id")?;
-    sanitize_path_component(&variant, "variant")?;
-
-    if !paths.sheets_dir.exists() {
-        fs::create_dir_all(&paths.sheets_dir)
-            .map_err(|e| format!("Impossibile creare la cartella savedSheets: {}", e))?;
-    }
-
-    let file_path = paths
-        .sheets_dir
-        .join(format!("{}_{}.pdf", sheet_id, variant));
-    fs::write(&file_path, pdf_bytes)
-        .map_err(|e| format!("Impossibile salvare il PDF in locale: {}", e))?;
-
-    Ok(true)
-}
-
-#[tauri::command]
-pub fn export_character_pdf(
-    sheet_id: String,
-    variant: String,
-    template_filename: String,
-    output_path: String,
-    paths_state: State<'_, AppPathsState>,
-) -> Result<(), String> {
-    let paths = paths_state.0.lock().map_str()?.clone();
-    let source_path = match resolve_saved_pdf_path(&paths, &sheet_id, &variant)? {
-        Some(p) => p,
-        None => {
-            let safe_template = sanitize_filename(&template_filename, "template_filename")?;
-            paths.templates_dir.join(safe_template)
-        }
-    };
-
-    if !source_path.exists() {
-        return Err(format!(
-            "File sorgente PDF non trovato in '{:?}'",
-            source_path
-        ));
-    }
-
-    fs::copy(&source_path, &output_path)
-        .map_err(|e| format!("Errore durante l'esportazione del file PDF: {}", e))?;
-
-    Ok(())
+pub fn export_character_pdf(output_path: String, pdf_bytes: Vec<u8>) -> Result<(), String> {
+    fs::write(&output_path, pdf_bytes)
+        .map_err(|e| format!("Errore durante l'esportazione del file PDF: {}", e))
 }
 
 // ==========================================
@@ -417,37 +312,10 @@ pub fn save_character_sheet(
 }
 
 #[tauri::command]
-pub fn delete_character_sheet(
-    id: String,
-    state: State<'_, DbState>,
-    paths_state: State<'_, AppPathsState>,
-) -> Result<(), String> {
-    sanitize_path_component(&id, "id")?;
-
-    let paths = paths_state.0.lock().map_str()?.clone();
+pub fn delete_character_sheet(id: String, state: State<'_, DbState>) -> Result<(), String> {
     let conn = state.0.lock().map_str()?;
     conn.execute("DELETE FROM character_sheets WHERE id = ?1", [&id])
         .map_err(|e| format!("Errore nell'eliminazione della scheda: {}", e))?;
-
-    // Cancella tutti i PDF salvati su disco per questa scheda: entrambe le varianti
-    // più l'eventuale file legacy senza suffisso (schede create prima delle varianti PG/PNG).
-    let candidate_paths = [
-        paths.sheets_dir.join(format!("{}_pg.pdf", id)),
-        paths.sheets_dir.join(format!("{}_png.pdf", id)),
-        paths.sheets_dir.join(format!("{}.pdf", id)),
-    ];
-
-    for p in candidate_paths.iter() {
-        if p.exists() {
-            if let Err(e) = fs::remove_file(p) {
-                eprintln!(
-                    "Attenzione: impossibile eliminare il PDF salvato {:?}: {}",
-                    p, e
-                );
-            }
-        }
-    }
-
     Ok(())
 }
 
@@ -494,22 +362,6 @@ pub fn upload_pdf_template(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn sanitize_path_component_accepts_plain_ids() {
-        assert!(sanitize_path_component("a1b2c3", "sheet_id").is_ok());
-        assert!(sanitize_path_component("pg", "variant").is_ok());
-    }
-
-    #[test]
-    fn sanitize_path_component_rejects_traversal_attempts() {
-        assert!(sanitize_path_component("../../etc/passwd", "sheet_id").is_err());
-        assert!(sanitize_path_component("..", "sheet_id").is_err());
-        assert!(sanitize_path_component(".", "sheet_id").is_err());
-        assert!(sanitize_path_component("", "sheet_id").is_err());
-        assert!(sanitize_path_component("a/b", "sheet_id").is_err());
-        assert!(sanitize_path_component("a\\b", "sheet_id").is_err());
-    }
 
     #[test]
     fn sanitize_filename_strips_directory_components() {

@@ -119,11 +119,8 @@
       "deleteSystemSuccess": "Game system deleted successfully."
     },
     "pdf": {
-      "notLoaded": "PDF not yet loaded in memory.",
-      "saveError": "Error saving the PDF.",
       "sheetSaveError": "Error saving the sheet.",
       "saveSuccess": "Sheet saved successfully!",
-      "saveException": "Error while saving: {{error}}",
       "exportError": "Error exporting the PDF.",
       "exportSuccess": "PDF copy exported successfully!"
     },

@@ -119,11 +119,8 @@
       "deleteSystemSuccess": "Sistema di gioco eliminato con successo."
     },
     "pdf": {
-      "notLoaded": "PDF non ancora caricato in memoria.",
-      "saveError": "Errore durante il salvataggio del PDF.",
       "sheetSaveError": "Errore durante il salvataggio della scheda.",
       "saveSuccess": "Scheda salvata con successo!",
-      "saveException": "Errore durante il salvataggio: {{error}}",
       "exportError": "Errore nell'esportazione del PDF.",
       "exportSuccess": "Copia del PDF esportata con successo!"
     },
