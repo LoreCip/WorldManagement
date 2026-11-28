@@ -1,3 +1,5 @@
+import { DEFAULT_CALENDAR } from "../utils/timeConversion";
+
 export type SettingType = "boolean" | "select" | "text" | "number" | "color";
 
 // Definizione di un'impostazione. Etichette, descrizioni e opzioni vengono
@@ -10,9 +12,28 @@ export interface SettingDefinition {
   optionKeys?: readonly string[]; // solo per type: "select"
   min?: number; // solo per type: "number"
   max?: number;
+  /** "app": vale per tutta l'app (localStorage); altrimenti per il mondo attivo (world.db). */
+  scope?: "app";
+  /** Non mostrata nella pagina Impostazioni: si modifica altrove. */
+  hidden?: true;
 }
 
 export const settingsRegistry = [
+  {
+    key: "localization_language",
+    categoryKey: "settings.categories.app",
+    scope: "app",
+    type: "select",
+    defaultValue: "it",
+    optionKeys: ["it", "en"],
+  },
+  {
+    key: "updates_check_on_startup",
+    categoryKey: "settings.categories.app",
+    scope: "app",
+    type: "boolean",
+    defaultValue: true,
+  },
   {
     key: "confirm_before_delete",
     categoryKey: "settings.categories.general",
@@ -20,23 +41,11 @@ export const settingsRegistry = [
     defaultValue: true,
   },
   {
-    key: "default_wiki_category",
+    key: "default_wiki_category", // scelta dal gestore categorie della wiki
     categoryKey: "settings.categories.wiki",
-    type: "select",
+    hidden: true,
+    type: "text",
     defaultValue: "Lore",
-    optionKeys: ["Lore", "Personaggio", "Luogo", "Fazione"],
-  },
-  {
-    key: "general_search_case_sensitive",
-    categoryKey: "settings.categories.wiki",
-    type: "boolean",
-    defaultValue: false,
-  },
-  {
-    key: "general_search_fuzzy",
-    categoryKey: "settings.categories.wiki",
-    type: "boolean",
-    defaultValue: false,
   },
   {
     key: "general_search_include_content",
@@ -53,79 +62,25 @@ export const settingsRegistry = [
   },
   {
     key: "timeline_days_per_month",
-    categoryKey: "settings.categories.timeline",
+    categoryKey: "settings.categories.calendar",
     type: "number",
-    defaultValue: 30,
+    defaultValue: DEFAULT_CALENDAR.daysPerMonth,
     min: 1,
-    max: 100,
+    max: 1000,
   },
   {
     key: "timeline_days_per_year",
-    categoryKey: "settings.categories.timeline",
+    categoryKey: "settings.categories.calendar",
     type: "number",
-    defaultValue: 360,
+    defaultValue: DEFAULT_CALENDAR.daysPerYear,
     min: 1,
     max: 40000,
   },
   {
-    key: "timeline_start_year",
-    categoryKey: "settings.categories.timeline",
-    type: "number",
-    defaultValue: 0,
-  },
-  {
-    key: "timeline_end_year",
-    categoryKey: "settings.categories.timeline",
-    type: "number",
-    defaultValue: 1000,
-  },
-  {
-    key: "timeline_category_default_icon",
-    categoryKey: "settings.categories.timeline",
+    key: "timeline_month_names",
+    categoryKey: "settings.categories.calendar",
     type: "text",
-    defaultValue: "📌",
-  },
-  {
-    key: "timeline_category_default_color",
-    categoryKey: "settings.categories.timeline",
-    type: "color",
-    defaultValue: "#c9a15a",
-  },
-  {
-    key: "maps_default_width",
-    categoryKey: "settings.categories.maps",
-    type: "number",
-    defaultValue: 1920,
-    min: 1,
-    max: 8192,
-  },
-  {
-    key: "maps_default_height",
-    categoryKey: "settings.categories.maps",
-    type: "number",
-    defaultValue: 1080,
-    min: 1,
-    max: 4096,
-  },
-  {
-    key: "maps_portal_default_label",
-    categoryKey: "settings.categories.maps",
-    type: "text",
-    defaultValue: "Portale",
-  },
-  {
-    key: "maps_portal_snap_to_grid",
-    categoryKey: "settings.categories.maps",
-    type: "boolean",
-    defaultValue: false,
-  },
-  {
-    key: "maps_portal_grid_size",
-    categoryKey: "settings.categories.maps",
-    type: "number",
-    defaultValue: 100,
-    min: 10,
-    max: 500,
+    defaultValue: DEFAULT_CALENDAR.monthNames.join(", "),
   },
   {
     key: "characters_default_sheet_variant",
@@ -133,19 +88,6 @@ export const settingsRegistry = [
     type: "select",
     defaultValue: "pg",
     optionKeys: ["pg", "png"],
-  },
-  {
-    key: "characters_default_markdown_template",
-    categoryKey: "settings.categories.characters",
-    type: "text",
-    defaultValue: "# {{name}}\n\nScheda personaggio per {{name}}",
-  },
-  {
-    key: "localization_language",
-    categoryKey: "settings.categories.localization",
-    type: "select",
-    defaultValue: "it",
-    optionKeys: ["it", "en"],
   },
 ] as const satisfies readonly SettingDefinition[];
 
@@ -163,3 +105,6 @@ export type AppSettingsValues = {
 };
 
 export type SettingKey = keyof AppSettingsValues;
+
+export const isAppScoped = (key: string) =>
+  settingsRegistry.some((d) => d.key === key && "scope" in d && d.scope === "app");

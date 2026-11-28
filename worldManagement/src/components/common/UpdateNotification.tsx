@@ -1,39 +1,62 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import type { Update } from "@tauri-apps/plugin-updater";
 import { DownloadCloud, X } from "lucide-react";
 import { colors, fonts, radii, Z_INDEX } from "../theme/theme";
 import { Button } from "./Button";
 import { useLocalization } from "../../context/LocalizationContext";
+import { useSettings } from "../../context/SettingsContext";
+import { useToast } from "./Toast";
 
 type UpdateStage = "idle" | "downloading" | "restarting" | "error";
 
-// Controlla la presenza di aggiornamenti all'avvio e, se disponibile, mostra
-// un banner non bloccante (ignorabile) in basso a sinistra. L'utente decide
-// se e quando applicare l'update; nessun dialog nativo/bloccante coinvolto.
+const CHECK_EVENT = "app:check-updates";
+/** Controllo manuale (dalle Impostazioni): a differenza di quello all'avvio, dice sempre com'è andata. */
+export const requestUpdateCheck = () => window.dispatchEvent(new Event(CHECK_EVENT));
+
+// Controlla la presenza di aggiornamenti all'avvio (se attivo nelle impostazioni)
+// o su richiesta e, se disponibile, mostra un banner non bloccante (ignorabile) in
+// basso a sinistra. L'utente decide se e quando applicare l'update.
 export const UpdateNotification: React.FC = () => {
   const { t } = useLocalization();
+  const showToast = useToast();
+  const { isLoaded, getSetting } = useSettings();
   const [update, setUpdate] = useState<Update | null>(null);
   const [dismissed, setDismissed] = useState(false);
   const [stage, setStage] = useState<UpdateStage>("idle");
   const checkedRef = useRef(false);
 
-
-  useEffect(() => {
-    if (checkedRef.current) return;
-    checkedRef.current = true;
-
-    (async () => {
+  const runCheck = useCallback(
+    async (manual: boolean) => {
       try {
         const { check } = await import("@tauri-apps/plugin-updater");
         const result = await check();
-        if (result) setUpdate(result);
+        if (result) {
+          setUpdate(result);
+          setDismissed(false);
+        } else if (manual) {
+          showToast(t("updater.upToDate"), "success");
+        }
       } catch (err) {
         // Non critico (rete assente, dev nel browser, release senza latest.json):
-        // niente banner, ma l'errore resta visibile in console.
+        // all'avvio niente banner, ma l'errore resta visibile in console.
         console.warn("Controllo aggiornamenti fallito:", err);
+        if (manual) showToast(t("updater.checkFailed"), "error");
       }
-    })();
-  }, []);
+    },
+    [showToast, t],
+  );
+
+  useEffect(() => {
+    if (!isLoaded || checkedRef.current) return;
+    checkedRef.current = true;
+    if (getSetting("updates_check_on_startup") !== false) runCheck(false);
+  }, [isLoaded, getSetting, runCheck]);
+
+  useEffect(() => {
+    const onRequest = () => runCheck(true);
+    window.addEventListener(CHECK_EVENT, onRequest);
+    return () => window.removeEventListener(CHECK_EVENT, onRequest);
+  }, [runCheck]);
 
   if (!update || dismissed) return null;
 

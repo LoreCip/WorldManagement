@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { invokeSafe, invokeOk } from "../lib/ipc";
 import { useLocalization } from "../context/LocalizationContext";
-import { useConfirm } from "../components/common/ConfirmDialog";
+import { useConfirm, useConfirmDelete } from "../components/common/ConfirmDialog";
+import { useSettings } from "../context/SettingsContext";
 import { Article, ArticleItem, WikiCategory } from "../types/wiki";
 
 const EMPTY_ARTICLE: Article = { id: "", title: "", content: "", category: "Lore", tags: [] };
@@ -9,6 +10,10 @@ const EMPTY_ARTICLE: Article = { id: "", title: "", content: "", category: "Lore
 export function useWiki() {
   const { t } = useLocalization();
   const confirm = useConfirm();
+  const confirmDelete = useConfirmDelete();
+  const { getSetting } = useSettings();
+  const defaultCategory = getSetting("default_wiki_category") || EMPTY_ARTICLE.category;
+  const includeContent = getSetting("general_search_include_content") !== false;
   const [articles, setArticles] = useState<ArticleItem[]>([]);
   const [categories, setCategories] = useState<WikiCategory[]>([]);
   const [allTags, setAllTags] = useState<string[]>([]);
@@ -117,10 +122,10 @@ export function useWiki() {
         await loadArticles();
         return;
       }
-      const res = await invokeSafe<ArticleItem[]>("search_wiki", { query });
+      const res = await invokeSafe<ArticleItem[]>("search_wiki", { query, includeContent });
       if (res) setArticles(res);
     },
-    [loadArticles],
+    [loadArticles, includeContent],
   );
 
   const handleSelectArticle = useCallback(
@@ -149,8 +154,8 @@ export function useWiki() {
   const handleNewArticle = useCallback(async () => {
     if (!(await confirmDiscardChanges())) return;
 
-    loadIntoEditor(EMPTY_ARTICLE, true);
-  }, [confirmDiscardChanges, loadIntoEditor]);
+    loadIntoEditor({ ...EMPTY_ARTICLE, category: defaultCategory }, true);
+  }, [confirmDiscardChanges, loadIntoEditor, defaultCategory]);
 
   const handleGoHome = useCallback(async () => {
     if (!(await confirmDiscardChanges())) return false;
@@ -161,14 +166,14 @@ export function useWiki() {
   const handleDeleteArticle = useCallback(async () => {
     if (!currentArticle.id) return;
 
-    const confirmed = await confirm(t("wiki.hook.deleteArticleConfirm"));
+    const confirmed = await confirmDelete(t("wiki.hook.deleteArticleConfirm"));
     if (!confirmed) return;
 
     if (!(await invokeOk("delete_article", { id: currentArticle.id }))) return;
 
     loadIntoEditor(EMPTY_ARTICLE, false);
     await Promise.all([loadArticles(), loadCategories()]);
-  }, [currentArticle.id, loadArticles, loadCategories, t, confirm, loadIntoEditor]);
+  }, [currentArticle.id, loadArticles, loadCategories, t, confirmDelete, loadIntoEditor]);
 
   const handleNavigateToTitle = useCallback(
     async (title: string) => {
@@ -196,12 +201,20 @@ export function useWiki() {
         id: "",
         title,
         content: `# ${title}\n\nScrivi qui la descrizione di ${title}...`,
-        category: "Lore",
+        category: defaultCategory,
         tags: [],
       };
       loadIntoEditor(draft, true);
     },
-    [articles, handleSelectArticle, t, confirm, confirmDiscardChanges, loadIntoEditor],
+    [
+      articles,
+      handleSelectArticle,
+      t,
+      confirm,
+      confirmDiscardChanges,
+      loadIntoEditor,
+      defaultCategory,
+    ],
   );
 
   return {

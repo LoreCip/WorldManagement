@@ -1,9 +1,15 @@
 import React, { useState } from "react";
 import { Minus, Plus, X } from "lucide-react";
 import { TimelineCategory, TimelineSavedView } from "../../types/timeline";
-import { timeInputToValue, valueToTimeInput } from "../../utils/timeConversion";
+import {
+  monthName,
+  monthsPerYear,
+  timeInputToValue,
+  valueToTimeInput,
+} from "../../utils/timeConversion";
 import { colors, fonts, radii } from "../theme/theme";
 import { useLocalization } from "../../context/LocalizationContext";
+import { useCalendar } from "../../context/SettingsContext";
 import { ViewHeader } from "../common/ViewHeader";
 import { Toolbar, ToolbarButton } from "../common/Toolbar";
 import { Button } from "../common/Button";
@@ -51,6 +57,7 @@ export const TimelineHeader: React.FC<TimelineHeaderProps> = ({
   onSetToday,
 }) => {
   const { t } = useLocalization();
+  const calendar = useCalendar();
 
   // Un solo popover aperto alla volta (Popover chiude da solo al mousedown esterno).
   const [open, setOpen] = useState<"filters" | "views" | "today" | null>(null);
@@ -82,7 +89,8 @@ export const TimelineHeader: React.FC<TimelineHeaderProps> = ({
   };
 
   const openTodayPicker = () => {
-    const base = todayValue != null ? valueToTimeInput(todayValue) : { year: 0, month: 1, day: 1 };
+    const base =
+      todayValue != null ? valueToTimeInput(todayValue, calendar) : { year: 0, month: 1, day: 1 };
     setTodayInput({ year: base.year, month: base.month ?? 1, day: base.day ?? 1 });
     toggle("today");
   };
@@ -124,10 +132,7 @@ export const TimelineHeader: React.FC<TimelineHeaderProps> = ({
           isOpen={open === "filters"}
           onClose={close}
           trigger={
-            <ToolbarButton
-              active={!!activeCategoryIds}
-              onClick={() => toggle("filters")}
-            >
+            <ToolbarButton active={!!activeCategoryIds} onClick={() => toggle("filters")}>
               {t("timeline.header.filters")}
               {activeCategoryIds ? ` (${activeCategoryIds.size})` : ""}
             </ToolbarButton>
@@ -197,22 +202,23 @@ export const TimelineHeader: React.FC<TimelineHeaderProps> = ({
               }
               style={{ ...smallInput, width: "70px" }}
             />
-            <input
-              type="number"
+            <select
               value={todayInput.month}
-              min={1}
-              max={12}
-              placeholder={t("timeline.balloon.month")}
-              onChange={(e) =>
-                setTodayInput({ ...todayInput, month: parseInt(e.target.value || "1", 10) })
-              }
-              style={{ ...smallInput, width: "55px" }}
-            />
+              title={t("timeline.balloon.month")}
+              onChange={(e) => setTodayInput({ ...todayInput, month: Number(e.target.value) })}
+              style={{ ...smallInput, width: "110px" }}
+            >
+              {Array.from({ length: monthsPerYear(calendar) }, (_, i) => (
+                <option key={i} value={i + 1}>
+                  {monthName(i + 1, calendar)}
+                </option>
+              ))}
+            </select>
             <input
               type="number"
               value={todayInput.day}
               min={1}
-              max={30}
+              max={calendar.daysPerMonth}
               placeholder={t("timeline.balloon.day")}
               onChange={(e) =>
                 setTodayInput({ ...todayInput, day: parseInt(e.target.value || "1", 10) })
@@ -231,7 +237,7 @@ export const TimelineHeader: React.FC<TimelineHeaderProps> = ({
             </ToolbarButton>
             <ToolbarButton
               onClick={() => {
-                onSetToday(timeInputToValue(todayInput));
+                onSetToday(timeInputToValue(todayInput, calendar));
                 close();
               }}
             >

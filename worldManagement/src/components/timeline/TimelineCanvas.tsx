@@ -3,6 +3,7 @@ import { TimelineEventListItem, TimelineEra } from "../../types/timeline";
 import { computeNiceTicks, formatTimeValue, formatDuration } from "../../utils/timeConversion";
 import { colors, fonts, radii } from "../theme/theme";
 import { useLocalization } from "../../context/LocalizationContext";
+import { useCalendar } from "../../context/SettingsContext";
 import { SCREEN_MARGIN, SelectedAnchor, placeBalloon } from "./balloonLayout";
 import { Gap, TimelineViewport, makeScale, zoomAt } from "./timeScale";
 
@@ -193,6 +194,7 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
   renderBalloon,
 }) => {
   const { t } = useLocalization();
+  const calendar = useCalendar();
 
   const containerRef = useRef<HTMLDivElement>(null);
   const { center: centerValue, pixelsPerDay } = viewport;
@@ -209,8 +211,8 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
 
   // Tacche solo sui tratti non compressi; il passo dipende dallo zoom reale.
   const ticks = useMemo(
-    () => computeNiceTicks(scale.segments(), width / pixelsPerDay, width),
-    [scale, width, pixelsPerDay],
+    () => computeNiceTicks(scale.segments(), width / pixelsPerDay, width, calendar),
+    [scale, width, pixelsPerDay, calendar],
   );
 
   const pointEvents = useMemo(() => events.filter((e) => !e.end_time_value), [events]);
@@ -447,7 +449,7 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
                 <TextChip
                   x={mid}
                   y={axisY + 46}
-                  text={`≈ ${formatDuration(g.start, g.end, "year")}`}
+                  text={`≈ ${formatDuration(g.start, g.end, "year", calendar)}`}
                   color={colors.textSecondary}
                   fontWeight={600}
                   fontSize={12}
@@ -572,7 +574,7 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
                   <TextChip
                     x={labelX}
                     y={barTop - 24}
-                    text={formatDuration(ev.time_value, ev.end_time_value!, ev.precision)}
+                    text={formatDuration(ev.time_value, ev.end_time_value!, ev.precision, calendar)}
                     color={colors.textFaint}
                     fontWeight={400}
                     fontSize={12}
@@ -629,7 +631,7 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
                   <TextChip
                     x={x + MARKER_R * 2}
                     y={markerY + 24}
-                    text={formatTimeValue(ev.time_value, ev.precision)}
+                    text={formatTimeValue(ev.time_value, ev.precision, calendar)}
                     color={colors.textFaint}
                     fontWeight={400}
                     fontSize={12}
@@ -725,7 +727,7 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
                 <span
                   style={{ color: colors.textFaint, marginLeft: "0.4rem", fontSize: "0.72rem" }}
                 >
-                  {formatTimeValue(ev.time_value, ev.precision)}
+                  {formatTimeValue(ev.time_value, ev.precision, calendar)}
                 </span>
               </button>
             ))}

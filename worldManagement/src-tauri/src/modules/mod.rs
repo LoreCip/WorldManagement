@@ -18,6 +18,8 @@ pub fn register_commands() -> impl Fn(tauri::ipc::Invoke) -> bool {
         worlds::commands::switch_world,
         worlds::commands::rename_world,
         worlds::commands::delete_world,
+        worlds::commands::export_world_backup,
+        worlds::commands::import_world_backup,
         // Comandi Wiki
         wiki::save_image,
         wiki::save_article,

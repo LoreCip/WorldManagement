@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Check, Download, Pencil, Plus, Trash2, Upload, X } from "lucide-react";
 import { useWorlds } from "../../hooks/useWorlds";
 import { useConfirm } from "../common/ConfirmDialog";
 import { Button } from "../common/Button";
@@ -29,6 +29,8 @@ export const WorldSwitcher: React.FC = () => {
     switchWorld,
     renameWorld,
     deleteWorld,
+    exportBackup,
+    importBackup,
   } = useWorlds();
 
   const [newName, setNewName] = useState("");
@@ -197,6 +199,18 @@ export const WorldSwitcher: React.FC = () => {
           {t("settings.worlds.createButton")}
         </Button>
       </div>
+
+      <div style={{ display: "flex", gap: "0.5rem", marginTop: "0.7rem", flexWrap: "wrap" }}>
+        <Button variant="secondary" size="sm" icon={Download} onClick={exportBackup}>
+          {t("settings.backup.export")}
+        </Button>
+        <Button variant="secondary" size="sm" icon={Upload} onClick={importBackup}>
+          {t("settings.backup.import")}
+        </Button>
+      </div>
+      <p style={{ fontSize: "0.75rem", color: colors.textFaint, margin: "0.4rem 0 0" }}>
+        {t("settings.backup.hint")}
+      </p>
     </div>
   );
 };

@@ -25,7 +25,9 @@
     "update": "Update",
     "downloading": "Downloading…",
     "restarting": "Restarting…",
-    "error": "Update failed"
+    "error": "Update failed",
+    "upToDate": "You already have the latest version",
+    "checkFailed": "Couldn't check for updates"
   },
   "app": {
     "nav": {
@@ -98,7 +100,9 @@
       "title": "Compendium categories",
       "namePlaceholder": "New category…",
       "changeColor": "Change color",
-      "inUse": "Used by at least one entry: move them to another category first"
+      "inUse": "Used by at least one entry: move them to another category first",
+      "setDefault": "Use for new articles",
+      "isDefault": "Category for new articles"
     }
   },
   "characters": {
@@ -270,8 +274,8 @@
       "article": "Article",
       "map": "Map",
       "yearDisplay": "Year {{year}}",
-      "monthDisplay": "Month {{month}}, Year {{year}}",
-      "dayDisplay": "Day {{day}}, Month {{month}}, Year {{year}}"
+      "monthDisplay": "{{month}}, Year {{year}}",
+      "dayDisplay": "{{day}} {{month}}, Year {{year}}"
     },
     "header": {
       "title": "Timeline",
@@ -407,7 +411,7 @@
   },
   "settings": {
     "title": "Settings",
-    "subtitle": "General application preferences for the entire world setting.",
+    "subtitle": "App preferences (shared by all worlds) and those of the active world.",
     "loadMessage": "Loading settings…",
     "worlds": {
       "title": "Worlds",
@@ -422,33 +426,28 @@
       "switching": "Entering the world…"
     },
     "categories": {
+      "app": "Application",
       "general": "General",
       "wiki": "Wiki",
+      "calendar": "Calendar",
       "timeline": "Timeline",
-      "maps": "Maps",
-      "characters": "Characters",
-      "localization": "Localization"
+      "characters": "Characters"
     },
     "registry": {
+      "localization_language": {
+        "label": "Language",
+        "options": {
+          "it": "Italian",
+          "en": "English"
+        }
+      },
+      "updates_check_on_startup": {
+        "label": "Check for updates on startup",
+        "description": "When a new version is out, show a notice in the bottom left corner."
+      },
       "confirm_before_delete": {
         "label": "Confirm before deleting",
         "description": "Always show a confirmation prompt before deleting articles, maps, events, or sheets."
-      },
-      "default_wiki_category": {
-        "label": "Default category for new Wiki entries",
-        "options": {
-          "Lore": "Lore",
-          "Personaggio": "Characters",
-          "Luogo": "Locations",
-          "Fazione": "Factions"
-        }
-      },
-      "general_search_case_sensitive": {
-        "label": "Case-sensitive search"
-      },
-      "general_search_fuzzy": {
-        "label": "Fuzzy search",
-        "description": "Find results with partial matches or small typos instead of exact matches only."
       },
       "general_search_include_content": {
         "label": "Include content in search",
@@ -465,41 +464,15 @@
       },
       "timeline_days_per_month": {
         "label": "Days per month",
-        "description": "Standard length of a month in your calendar, used to calculate timeline dates."
+        "description": "Length of a month in the world's calendar."
       },
       "timeline_days_per_year": {
         "label": "Days per year",
-        "description": "Standard length of a year in your calendar."
+        "description": "Length of a year; the number of months is days per year ÷ days per month."
       },
-      "timeline_start_year": {
-        "label": "Campaign start year",
-        "description": "The earliest year displayable on the timeline."
-      },
-      "timeline_end_year": {
-        "label": "Campaign end year",
-        "description": "The latest year displayable on the timeline."
-      },
-      "timeline_category_default_icon": {
-        "label": "Default icon for new categories"
-      },
-      "timeline_category_default_color": {
-        "label": "Default color for new categories"
-      },
-      "maps_default_width": {
-        "label": "Default width for new maps (px)"
-      },
-      "maps_default_height": {
-        "label": "Default height for new maps (px)"
-      },
-      "maps_portal_default_label": {
-        "label": "Default label for new portals"
-      },
-      "maps_portal_snap_to_grid": {
-        "label": "Snap portals to grid",
-        "description": "Automatically align portals to the grid when placed on a map."
-      },
-      "maps_portal_grid_size": {
-        "label": "Portal grid size (px)"
+      "timeline_month_names": {
+        "label": "Month names",
+        "description": "In order, comma separated. Months without a name show their number."
       },
       "characters_default_sheet_variant": {
         "label": "Default sheet variant",
@@ -507,17 +480,20 @@
           "pg": "Player Character (PC)",
           "png": "Non-Player Character (NPC)"
         }
-      },
-      "characters_default_markdown_template": {
-        "label": "Default Markdown template for new sheets"
-      },
-      "localization_language": {
-        "label": "Language",
-        "options": {
-          "it": "Italian",
-          "en": "English"
-        }
       }
+    },
+    "updates": {
+      "version": "Installed version: {{version}}",
+      "checkNow": "Check for updates"
+    },
+    "calendarLocked": "Month and year length can't be changed: this world already has events, eras or a current date, which would shift.",
+    "backup": {
+      "export": "Export backup of the active world",
+      "import": "Import backup as a new world",
+      "hint": "A backup is a folder with the database, images and sheet templates.",
+      "exportTitle": "Where to save the backup",
+      "importTitle": "Choose the backup folder",
+      "exported": "Backup saved to {{path}}"
     }
   }
 }

@@ -6,9 +6,9 @@ import { TimeInput, TimePrecision } from "../types/timeline";
 export interface CalendarConfig {
   daysPerMonth: number;
   daysPerYear: number;
+  /** Nomi dei mesi, in ordine; i mesi senza nome mostrano il numero. */
+  monthNames: string[];
 }
-
-export const DEFAULT_CALENDAR: CalendarConfig = { daysPerMonth: 30, daysPerYear: 360 };
 
 const MONTH_NAMES = [
   "Nevaio",
@@ -23,26 +23,30 @@ const MONTH_NAMES = [
   "Nebbia",
   "Brina",
   "Notte Lunga",
-]; // placeholder generico — personalizzabile per-mondo in una fase futura
+];
 
-function monthName(m: number): string {
-  return MONTH_NAMES[(((m - 1) % 12) + 12) % 12];
+export const DEFAULT_CALENDAR: CalendarConfig = {
+  daysPerMonth: 30,
+  daysPerYear: 360,
+  monthNames: MONTH_NAMES,
+};
+
+/** Mesi in un anno: l'ultimo può essere più corto se i giorni non si dividono esatti. */
+export const monthsPerYear = (calendar: CalendarConfig) =>
+  Math.ceil(calendar.daysPerYear / calendar.daysPerMonth);
+
+export function monthName(m: number, calendar: CalendarConfig): string {
+  return calendar.monthNames[m - 1] || String(m);
 }
 
-export function timeInputToValue(
-  input: TimeInput,
-  calendar: CalendarConfig = DEFAULT_CALENDAR,
-): number {
+export function timeInputToValue(input: TimeInput, calendar: CalendarConfig): number {
   const { daysPerMonth, daysPerYear } = calendar;
   const month = input.month ?? 1;
   const day = input.day ?? 1;
   return input.year * daysPerYear + (month - 1) * daysPerMonth + (day - 1);
 }
 
-export function valueToTimeInput(
-  value: number,
-  calendar: CalendarConfig = DEFAULT_CALENDAR,
-): TimeInput {
+export function valueToTimeInput(value: number, calendar: CalendarConfig): TimeInput {
   const { daysPerMonth, daysPerYear } = calendar;
   const year = Math.floor(value / daysPerYear);
   const rem = value - year * daysPerYear;
@@ -54,35 +58,22 @@ export function valueToTimeInput(
 export function formatTimeValue(
   value: number,
   precision: TimePrecision,
-  calendar: CalendarConfig = DEFAULT_CALENDAR,
+  calendar: CalendarConfig,
 ): string {
   const { year, month, day } = valueToTimeInput(value, calendar);
   if (precision === "year") return `Anno ${year}`;
-  if (precision === "month") return `${monthName(month ?? 1)}, Anno ${year}`;
-  return `${day} ${monthName(month ?? 1)}, Anno ${year}`;
+  if (precision === "month") return `${monthName(month ?? 1, calendar)}, Anno ${year}`;
+  return `${day} ${monthName(month ?? 1, calendar)}, Anno ${year}`;
 }
 
 // --- Nice ticks ---
-// Intervalli "puliti" espressi in giorni (unità interna dell'asse)
-const TICK_STEPS_DAYS = [
+// Intervalli "puliti" in giorni (unità interna dell'asse), multipli di mese e anno.
+const tickSteps = ({ daysPerMonth: m, daysPerYear: y }: CalendarConfig) => [
   1,
   5,
   10,
-  30,
-  90,
-  180,
-  360,
-  360 * 5,
-  360 * 10,
-  360 * 25,
-  360 * 50,
-  360 * 100,
-  360 * 250,
-  360 * 500,
-  360 * 1000,
-  360 * 5000,
-  360 * 10000,
-  360 * 50000,
+  ...[1, 3, 6].map((k) => k * m).filter((d) => d > 10 && d < y),
+  ...[1, 5, 10, 25, 50, 100, 250, 500, 1000, 5000, 10000, 50000].map((k) => k * y),
 ];
 
 export interface TickInfo {
@@ -96,14 +87,15 @@ export function computeNiceTicks(
   segments: [number, number][],
   visibleDays: number,
   pixelWidth: number,
+  calendar: CalendarConfig,
   minPixelsBetweenTicks = 90,
-  calendar: CalendarConfig = DEFAULT_CALENDAR,
 ): TickInfo[] {
   const range = Math.max(1, visibleDays);
   const maxTicks = Math.max(2, Math.floor(pixelWidth / minPixelsBetweenTicks));
 
-  let step = TICK_STEPS_DAYS[TICK_STEPS_DAYS.length - 1];
-  for (const candidate of TICK_STEPS_DAYS) {
+  const steps = tickSteps(calendar);
+  let step = steps[steps.length - 1];
+  for (const candidate of steps) {
     if (range / candidate <= maxTicks) {
       step = candidate;
       break;
@@ -121,8 +113,8 @@ export function computeNiceTicks(
 
 function tickLabel(value: number, step: number, calendar: CalendarConfig): string {
   const { year, month, day } = valueToTimeInput(value, calendar);
-  if (step < calendar.daysPerMonth) return `${day} ${monthName(month ?? 1)} ${year}`;
-  if (step < calendar.daysPerYear) return `${monthName(month ?? 1)} ${year}`;
+  if (step < calendar.daysPerMonth) return `${day} ${monthName(month ?? 1, calendar)} ${year}`;
+  if (step < calendar.daysPerYear) return `${monthName(month ?? 1, calendar)} ${year}`;
   if (step < calendar.daysPerYear * 1000) return `${year}`;
   return `${Math.round(year / 1000)} mila`;
 }
@@ -131,7 +123,7 @@ export function formatDuration(
   start: number,
   end: number,
   precision: TimePrecision,
-  calendar: CalendarConfig = DEFAULT_CALENDAR,
+  calendar: CalendarConfig,
 ): string {
   const days = end - start;
   if (days <= 0) return formatTimeValue(start, precision, calendar);

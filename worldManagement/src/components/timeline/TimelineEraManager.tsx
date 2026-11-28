@@ -4,6 +4,7 @@ import { TimelineEra } from "../../types/timeline";
 import { timeInputToValue } from "../../utils/timeConversion";
 import { colors, fonts, radii } from "../theme/theme";
 import { useLocalization } from "../../context/LocalizationContext";
+import { useCalendar } from "../../context/SettingsContext";
 import { Modal } from "../common/Modal";
 import { Button } from "../common/Button";
 
@@ -28,6 +29,7 @@ export const TimelineEraManager: React.FC<TimelineEraManagerProps> = ({
   onClose,
 }) => {
   const { t } = useLocalization();
+  const calendar = useCalendar();
   const [draft, setDraft] = useState(emptyEra());
 
   const inputStyle: React.CSSProperties = {
@@ -45,8 +47,8 @@ export const TimelineEraManager: React.FC<TimelineEraManagerProps> = ({
     onSave({
       id: "",
       label: draft.label.trim(),
-      start_value: timeInputToValue({ year: draft.startYear, month: null, day: null }),
-      end_value: timeInputToValue({ year: draft.endYear, month: null, day: null }),
+      start_value: timeInputToValue({ year: draft.startYear, month: null, day: null }, calendar),
+      end_value: timeInputToValue({ year: draft.endYear, month: null, day: null }, calendar),
       color: draft.color,
     });
     setDraft(emptyEra());
@@ -161,7 +163,13 @@ export const TimelineEraManager: React.FC<TimelineEraManagerProps> = ({
           onChange={(e) => setDraft({ ...draft, endYear: parseInt(e.target.value || "0", 10) })}
           style={{ ...inputStyle, flex: "1 1 70px", minWidth: 0 }}
         />
-        <Button variant="primary" size="sm" icon={Plus} onClick={handleAdd} style={{ flexShrink: 0 }}>
+        <Button
+          variant="primary"
+          size="sm"
+          icon={Plus}
+          onClick={handleAdd}
+          style={{ flexShrink: 0 }}
+        >
           {t("common.add")}
         </Button>
       </div>

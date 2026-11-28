@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { invokeSafe, invokeOk } from "../lib/ipc";
 import { useLocalization } from "../context/LocalizationContext";
-import { useConfirm } from "../components/common/ConfirmDialog";
+import { useSettings } from "../context/SettingsContext";
+import { useConfirmDelete } from "../components/common/ConfirmDialog";
 import {
   TimelineEvent,
   TimelineEventListItem,
@@ -9,6 +10,7 @@ import {
   TimelineSavedView,
   CampaignSettings,
   TimelineEra,
+  TimePrecision,
 } from "../types/timeline";
 
 const emptyEvent = (): TimelineEvent => ({
@@ -25,7 +27,8 @@ const emptyEvent = (): TimelineEvent => ({
 
 export function useTimeline() {
   const { t } = useLocalization();
-  const confirm = useConfirm();
+  const confirm = useConfirmDelete(); // qui si conferma solo per eliminare
+  const defaultPrecision = useSettings().getSetting("timeline_default_precision") as TimePrecision;
   const [events, setEvents] = useState<TimelineEventListItem[]>([]);
   const [categories, setCategories] = useState<TimelineCategory[]>([]);
   const [savedViews, setSavedViews] = useState<TimelineSavedView[]>([]);
@@ -86,11 +89,18 @@ export function useTimeline() {
     setIsModalOpen(true);
   }, []);
 
-  const handleNewEvent = useCallback((timeValue: number) => {
-    setCurrentEvent({ ...emptyEvent(), time_value: Math.round(timeValue) });
-    setIsEditing(true);
-    setIsModalOpen(true);
-  }, []);
+  const handleNewEvent = useCallback(
+    (timeValue: number) => {
+      setCurrentEvent({
+        ...emptyEvent(),
+        precision: defaultPrecision ?? "year",
+        time_value: Math.round(timeValue),
+      });
+      setIsEditing(true);
+      setIsModalOpen(true);
+    },
+    [defaultPrecision],
+  );
 
   const handleSave = useCallback(async () => {
     if (!currentEvent.title.trim()) return;

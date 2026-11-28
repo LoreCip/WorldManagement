@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useState } from "react";
 import { colors } from "../theme/theme";
 import { useLocalization } from "../../context/LocalizationContext";
+import { useSettings } from "../../context/SettingsContext";
 import { Modal } from "./Modal";
 import { Button } from "./Button";
 
@@ -65,4 +66,12 @@ export function useConfirm(): ConfirmFn {
     throw new Error("useConfirm deve essere usato dentro un ConfirmProvider");
   }
   return ctx;
+}
+
+/** confirm() per le eliminazioni: salta il dialog se l'utente l'ha disattivato. */
+export function useConfirmDelete(): ConfirmFn {
+  const confirm = useConfirm();
+  const { getSetting } = useSettings();
+  const ask = getSetting("confirm_before_delete") !== false;
+  return useCallback((message) => (ask ? confirm(message) : Promise.resolve(true)), [ask, confirm]);
 }

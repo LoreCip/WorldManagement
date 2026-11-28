@@ -184,11 +184,29 @@ pub fn get_all_articles(state: State<'_, DbState>) -> Result<Vec<SearchResultIte
     Ok(list)
 }
 
+/// Query FTS5 dal testo libero: ogni parola tra virgolette (niente errori di sintassi
+/// con `"`, `-`, `:`...) e cercata come prefisso; senza contenuto, solo nei titoli.
+fn fts_prefix_query(text: &str, include_content: bool) -> Option<String> {
+    let terms: Vec<String> = text
+        .split_whitespace()
+        .map(|w| format!("\"{}\"*", w.replace('"', "\"\"")))
+        .collect();
+    if terms.is_empty() {
+        return None;
+    }
+    let joined = terms.join(" ");
+    Some(if include_content { joined } else { format!("title : ({joined})") })
+}
+
 #[tauri::command]
 pub fn search_wiki(
     state: State<'_, DbState>,
     query: String,
+    include_content: bool,
 ) -> Result<Vec<SearchResultItem>, String> {
+    let Some(fts_query) = fts_prefix_query(&query, include_content) else {
+        return Ok(Vec::new());
+    };
     let conn = state.0.lock().map_str()?;
 
     let mut stmt = conn.prepare(
@@ -200,7 +218,6 @@ pub fn search_wiki(
          LIMIT 30")
     ).map_str()?;
 
-    let fts_query = format!("{}*", query);
     let results = stmt
         .query_map([&fts_query], |row| {
             Ok(SearchResultItem {
@@ -326,5 +343,38 @@ pub fn get_map_id_by_article(
         Ok(Some(map_id))
     } else {
         Ok(None)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fts_prefix_query;
+    use crate::db::init_database;
+    use rusqlite::Connection;
+
+    fn matches(conn: &Connection, text: &str, include_content: bool) -> Vec<String> {
+        let q = fts_prefix_query(text, include_content).unwrap();
+        let mut stmt = conn
+            .prepare("SELECT title FROM wiki_fts WHERE wiki_fts MATCH ?1 ORDER BY title")
+            .unwrap();
+        let rows = stmt.query_map([q], |r| r.get(0)).unwrap();
+        rows.map(Result::unwrap).collect()
+    }
+
+    #[test]
+    fn search_handles_symbols_and_title_only() {
+        let conn = Connection::open_in_memory().unwrap();
+        init_database(&conn).unwrap();
+        conn.execute_batch(
+            "INSERT INTO wiki_articles (id, title, content) VALUES
+               ('1', 'Drago rosso', 'vive sui monti'),
+               ('2', 'Monti Grigi', 'regno del drago');",
+        )
+        .unwrap();
+
+        assert_eq!(matches(&conn, "drag", true), ["Drago rosso", "Monti Grigi"]);
+        assert_eq!(matches(&conn, "drag", false), ["Drago rosso"]);
+        assert_eq!(matches(&conn, "drago \"rosso -", true), ["Drago rosso"]);
+        assert!(fts_prefix_query("   ", true).is_none());
     }
 }

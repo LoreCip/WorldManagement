@@ -25,7 +25,9 @@
     "update": "Aggiorna",
     "downloading": "Download in corso…",
     "restarting": "Riavvio…",
-    "error": "Aggiornamento non riuscito"
+    "error": "Aggiornamento non riuscito",
+    "upToDate": "Hai già l'ultima versione",
+    "checkFailed": "Impossibile controllare gli aggiornamenti"
   },
   "app": {
     "nav": {
@@ -98,7 +100,9 @@
       "title": "Categorie del compendio",
       "namePlaceholder": "Nuova categoria…",
       "changeColor": "Cambia colore",
-      "inUse": "Usata da almeno una voce: spostale prima in un'altra categoria"
+      "inUse": "Usata da almeno una voce: spostale prima in un'altra categoria",
+      "setDefault": "Usa per i nuovi articoli",
+      "isDefault": "Categoria dei nuovi articoli"
     }
   },
   "characters": {
@@ -270,8 +274,8 @@
       "article": "Articolo",
       "map": "Mappa",
       "yearDisplay": "Anno {{year}}",
-      "monthDisplay": "Mese {{month}}, Anno {{year}}",
-      "dayDisplay": "Giorno {{day}}, Mese {{month}}, Anno {{year}}"
+      "monthDisplay": "{{month}}, Anno {{year}}",
+      "dayDisplay": "{{day}} {{month}}, Anno {{year}}"
     },
     "header": {
       "title": "Linea del Tempo",
@@ -407,7 +411,7 @@
   },
   "settings": {
     "title": "Impostazioni",
-    "subtitle": "Preferenze generali dell'applicazione, valide per tutta l'ambientazione.",
+    "subtitle": "Preferenze dell'app (valide per tutti i mondi) e del mondo attivo.",
     "loadMessage": "Caricamento impostazioni…",
     "worlds": {
       "title": "Mondi",
@@ -422,33 +426,28 @@
       "switching": "Ingresso nel mondo…"
     },
     "categories": {
+      "app": "Applicazione",
       "general": "Generale",
       "wiki": "Wiki",
+      "calendar": "Calendario",
       "timeline": "Timeline",
-      "maps": "Mappe",
-      "characters": "Personaggi",
-      "localization": "Localizzazione"
+      "characters": "Personaggi"
     },
     "registry": {
+      "localization_language": {
+        "label": "Lingua",
+        "options": {
+          "it": "Italiano",
+          "en": "English"
+        }
+      },
+      "updates_check_on_startup": {
+        "label": "Cerca aggiornamenti all'avvio",
+        "description": "Se c'è una nuova versione, mostra un avviso in basso a sinistra."
+      },
       "confirm_before_delete": {
         "label": "Conferma prima di eliminare",
         "description": "Mostra sempre un avviso di conferma prima di eliminare articoli, mappe, eventi o schede."
-      },
-      "default_wiki_category": {
-        "label": "Categoria predefinita nuove voci Wiki",
-        "options": {
-          "Lore": "Lore",
-          "Personaggio": "Personaggi",
-          "Luogo": "Luoghi",
-          "Fazione": "Fazioni"
-        }
-      },
-      "general_search_case_sensitive": {
-        "label": "Ricerca sensibile a maiuscole/minuscole"
-      },
-      "general_search_fuzzy": {
-        "label": "Ricerca approssimata (fuzzy)",
-        "description": "Trova risultati anche con corrispondenza parziale o piccoli errori di battitura, invece della sola corrispondenza esatta."
       },
       "general_search_include_content": {
         "label": "Includi il contenuto nella ricerca",
@@ -465,41 +464,15 @@
       },
       "timeline_days_per_month": {
         "label": "Giorni per mese",
-        "description": "Lunghezza convenzionale di un mese nel tuo calendario, usata per calcolare le date sulla timeline."
+        "description": "Lunghezza di un mese nel calendario del mondo."
       },
       "timeline_days_per_year": {
         "label": "Giorni per anno",
-        "description": "Lunghezza convenzionale di un anno nel tuo calendario."
+        "description": "Lunghezza di un anno; il numero di mesi è giorni per anno ÷ giorni per mese."
       },
-      "timeline_start_year": {
-        "label": "Anno di inizio campagna",
-        "description": "Il primo anno rappresentabile sulla timeline."
-      },
-      "timeline_end_year": {
-        "label": "Anno di fine campagna",
-        "description": "L'ultimo anno rappresentabile sulla timeline."
-      },
-      "timeline_category_default_icon": {
-        "label": "Icona predefinita nuove categorie"
-      },
-      "timeline_category_default_color": {
-        "label": "Colore predefinito nuove categorie"
-      },
-      "maps_default_width": {
-        "label": "Larghezza predefinita nuove mappe (px)"
-      },
-      "maps_default_height": {
-        "label": "Altezza predefinita nuove mappe (px)"
-      },
-      "maps_portal_default_label": {
-        "label": "Etichetta predefinita nuovi portali"
-      },
-      "maps_portal_snap_to_grid": {
-        "label": "Aggancia i portali alla griglia",
-        "description": "Quando posizioni un portale su una mappa, allinealo automaticamente alla griglia."
-      },
-      "maps_portal_grid_size": {
-        "label": "Dimensione griglia portali (px)"
+      "timeline_month_names": {
+        "label": "Nomi dei mesi",
+        "description": "In ordine, separati da virgole. I mesi senza nome mostrano il loro numero."
       },
       "characters_default_sheet_variant": {
         "label": "Variante scheda predefinita",
@@ -507,17 +480,20 @@
           "pg": "Personaggio Giocante (PG)",
           "png": "Personaggio Non Giocante (PNG)"
         }
-      },
-      "characters_default_markdown_template": {
-        "label": "Template markdown predefinito nuove schede"
-      },
-      "localization_language": {
-        "label": "Lingua",
-        "options": {
-          "it": "Italiano",
-          "en": "English"
-        }
       }
+    },
+    "updates": {
+      "version": "Versione installata: {{version}}",
+      "checkNow": "Controlla aggiornamenti"
+    },
+    "calendarLocked": "La lunghezza di mesi e anni non si può cambiare: questo mondo ha già eventi, ere o una data odierna, che si sposterebbero.",
+    "backup": {
+      "export": "Esporta backup del mondo attivo",
+      "import": "Importa backup come nuovo mondo",
+      "hint": "Il backup è una cartella con il database, le immagini e i template delle schede.",
+      "exportTitle": "Dove salvare il backup",
+      "importTitle": "Scegli la cartella del backup",
+      "exported": "Backup salvato in {{path}}"
     }
   }
 }

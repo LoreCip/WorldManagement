@@ -1,14 +1,14 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { invokeSafe, invokeOk } from "../lib/ipc";
 import { useLocalization } from "../context/LocalizationContext";
-import { useConfirm } from "../components/common/ConfirmDialog";
+import { useConfirmDelete } from "../components/common/ConfirmDialog";
 import { useToast } from "../components/common/Toast";
 import { MapItem, MapWithPortals } from "../types/map";
 import { getTopLevelMap } from "../utils/mapHierarchy";
 
 export const useMaps = () => {
   const { t } = useLocalization();
-  const confirm = useConfirm();
+  const confirm = useConfirmDelete(); // qui si conferma solo per eliminare
   const showToast = useToast();
   const [maps, setMaps] = useState<MapItem[]>([]);
   const [currentMapData, setCurrentMapData] = useState<MapWithPortals | null>(null);
@@ -32,19 +32,22 @@ export const useMaps = () => {
     return () => clearPendingTransitions();
   }, [clearPendingTransitions]);
 
-  const loadMapDetails = useCallback(async (mapId: string) => {
-    const res = await invokeSafe<MapWithPortals>("get_map_details", { id: mapId });
-    if (res === null) {
-      showToast(t("maps.hook.loadDetailsError"), "error");
-      // La mappa richiesta non esiste più lato backend (es. una voce di
-      // sidebar rimasta visibile da uno stato non ancora riallineato):
-      // la togliamo localmente così non resta più cliccabile/in cronologia.
-      setMaps((prev) => prev.filter((m) => m.id !== mapId));
-      setHistory((prev) => prev.filter((id) => id !== mapId));
-      return;
-    }
-    setCurrentMapData(res);
-  }, [t, showToast]);
+  const loadMapDetails = useCallback(
+    async (mapId: string) => {
+      const res = await invokeSafe<MapWithPortals>("get_map_details", { id: mapId });
+      if (res === null) {
+        showToast(t("maps.hook.loadDetailsError"), "error");
+        // La mappa richiesta non esiste più lato backend (es. una voce di
+        // sidebar rimasta visibile da uno stato non ancora riallineato):
+        // la togliamo localmente così non resta più cliccabile/in cronologia.
+        setMaps((prev) => prev.filter((m) => m.id !== mapId));
+        setHistory((prev) => prev.filter((id) => id !== mapId));
+        return;
+      }
+      setCurrentMapData(res);
+    },
+    [t, showToast],
+  );
 
   const fetchMaps = useCallback(async () => {
     const res = await invokeSafe<MapItem[]>("get_all_maps");

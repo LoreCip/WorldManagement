@@ -7,6 +7,7 @@ interface SettingsFieldProps {
   definition: SettingDefinition;
   value: boolean | number | string | undefined;
   onChange: (value: boolean | number | string) => void;
+  disabled?: boolean;
 }
 
 const inputStyle: React.CSSProperties = {
@@ -19,7 +20,12 @@ const inputStyle: React.CSSProperties = {
   minWidth: "200px",
 };
 
-export const SettingsField: React.FC<SettingsFieldProps> = ({ definition, value, onChange }) => {
+export const SettingsField: React.FC<SettingsFieldProps> = ({
+  definition,
+  value,
+  onChange,
+  disabled,
+}) => {
   const { t } = useLocalization();
   const baseKey = `settings.registry.${definition.key}`;
   const descriptionKey = `${baseKey}.description`;
@@ -55,6 +61,7 @@ export const SettingsField: React.FC<SettingsFieldProps> = ({ definition, value,
         return (
           <input
             type="number"
+            disabled={disabled}
             value={Number(value)}
             min={definition.min}
             max={definition.max}
@@ -77,7 +84,7 @@ export const SettingsField: React.FC<SettingsFieldProps> = ({ definition, value,
             type="text"
             value={String(value)}
             onChange={(e) => onChange(e.target.value)}
-            style={inputStyle}
+            style={{ ...inputStyle, width: "280px" }}
           />
         );
     }

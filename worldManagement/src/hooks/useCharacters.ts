@@ -2,12 +2,14 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { invokeSafe, invokeOk } from "../lib/ipc";
 import { useLocalization } from "../context/LocalizationContext";
 import { useToast } from "../components/common/Toast";
-import { useConfirm } from "../components/common/ConfirmDialog";
+import { useConfirmDelete } from "../components/common/ConfirmDialog";
+import { useSettings } from "../context/SettingsContext";
 import {
   CharacterSheet,
   GameSystem,
   SaveCharacterSheetPayload,
   SaveGameSystemPayload,
+  SheetVariant,
 } from "../types/character";
 
 const ACTIVE_SYSTEM_STORAGE_KEY = "worldbuilder_active_game_system_id";
@@ -32,7 +34,10 @@ function writeStoredActiveSystemId(id: string | null): void {
 export function useCharacters() {
   const { t } = useLocalization();
   const showToast = useToast();
-  const confirm = useConfirm();
+  const confirm = useConfirmDelete(); // qui si conferma solo per eliminare
+  const defaultVariant =
+    (useSettings().getSetting("characters_default_sheet_variant") as SheetVariant | undefined) ??
+    "pg";
   const [systems, setSystems] = useState<GameSystem[]>([]);
   const [sheets, setSheets] = useState<CharacterSheet[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
@@ -112,7 +117,7 @@ export function useCharacters() {
         system_id: activeSystemId,
         article_id: null,
         data_json: "{}",
-        sheet_variant: "pg",
+        sheet_variant: defaultVariant,
       };
 
       const savedId = await invokeSafe<string>("save_character_sheet", { payload });
@@ -125,7 +130,7 @@ export function useCharacters() {
       setSelectedSheetId(savedId);
       setIsNewSheetModalOpen(false);
     },
-    [activeSystemId, loadInitialData, t, showToast],
+    [activeSystemId, loadInitialData, t, showToast, defaultVariant],
   );
 
   const handleDeleteSheet = useCallback(

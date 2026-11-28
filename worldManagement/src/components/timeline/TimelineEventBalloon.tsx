@@ -1,9 +1,16 @@
 import React from "react";
 import { X, ScrollText, Map as MapIcon } from "lucide-react";
 import { TimelineEvent, TimePrecision, TimelineCategory, TimeInput } from "../../types/timeline";
-import { timeInputToValue, valueToTimeInput } from "../../utils/timeConversion";
+import {
+  CalendarConfig,
+  monthName,
+  monthsPerYear,
+  timeInputToValue,
+  valueToTimeInput,
+} from "../../utils/timeConversion";
 import { colors, fonts, radii, Z_INDEX } from "../theme/theme";
 import { useLocalization } from "../../context/LocalizationContext";
+import { useCalendar } from "../../context/SettingsContext";
 import { useLinkableOptions } from "../../hooks/useLinkableOptions";
 import { Button } from "../common/Button";
 import { useEscape } from "../../hooks/useEscape";
@@ -37,9 +44,10 @@ export const TimelineEventBalloon: React.FC<TimelineEventBalloonProps> = ({
   onNavigateToMap,
 }) => {
   const { t } = useLocalization();
+  const calendar = useCalendar();
 
   const { articles, maps } = useLinkableOptions({ articles: true, maps: true });
-  const timeInput = valueToTimeInput(event.time_value);
+  const timeInput = valueToTimeInput(event.time_value, calendar);
 
   useEscape(onClose);
 
@@ -47,19 +55,25 @@ export const TimelineEventBalloon: React.FC<TimelineEventBalloonProps> = ({
     onChange({
       ...event,
       precision,
-      time_value: timeInputToValue({
-        year: timeInput.year,
-        month: precision === "year" ? null : timeInput.month,
-        day: precision === "day" ? timeInput.day : null,
-      }),
+      time_value: timeInputToValue(
+        {
+          year: timeInput.year,
+          month: precision === "year" ? null : timeInput.month,
+          day: precision === "day" ? timeInput.day : null,
+        },
+        calendar,
+      ),
     });
   };
 
   const hasDuration = event.end_time_value != null;
-  const endTimeInput = valueToTimeInput(event.end_time_value ?? event.time_value);
+  const endTimeInput = valueToTimeInput(event.end_time_value ?? event.time_value, calendar);
 
   const toggleDuration = () => {
-    onChange({ ...event, end_time_value: hasDuration ? null : timeInputToValue(timeInput) });
+    onChange({
+      ...event,
+      end_time_value: hasDuration ? null : timeInputToValue(timeInput, calendar),
+    });
   };
 
   // Input anno/mese/giorno (in base alla precisione) per data di inizio o di fine.
@@ -70,7 +84,7 @@ export const TimelineEventBalloon: React.FC<TimelineEventBalloonProps> = ({
     style?: React.CSSProperties,
   ) => {
     const update = (patch: Partial<TimeInput>) =>
-      onChange({ ...event, [field]: timeInputToValue({ ...input, ...patch }) });
+      onChange({ ...event, [field]: timeInputToValue({ ...input, ...patch }, calendar) });
     const fieldStyle = { ...inputStyle, flex: 1, minWidth: 0 };
     return (
       <div style={{ display: "flex", gap: "0.4rem", ...style }}>
@@ -82,23 +96,26 @@ export const TimelineEventBalloon: React.FC<TimelineEventBalloonProps> = ({
           style={fieldStyle}
         />
         {event.precision !== "year" && (
-          <input
-            type="number"
-            min={1}
-            max={12}
+          <select
             value={input.month ?? 1}
-            onChange={(e) => update({ month: clampInt(e.target.value, 1, 12) })}
-            placeholder={placeholders[1]}
+            onChange={(e) => update({ month: Number(e.target.value) })}
+            title={placeholders[1]}
             style={fieldStyle}
-          />
+          >
+            {Array.from({ length: monthsPerYear(calendar) }, (_, i) => (
+              <option key={i} value={i + 1}>
+                {monthName(i + 1, calendar)}
+              </option>
+            ))}
+          </select>
         )}
         {event.precision === "day" && (
           <input
             type="number"
             min={1}
-            max={30}
+            max={calendar.daysPerMonth}
             value={input.day ?? 1}
-            onChange={(e) => update({ day: clampInt(e.target.value, 1, 30) })}
+            onChange={(e) => update({ day: clampInt(e.target.value, 1, calendar.daysPerMonth) })}
             placeholder={placeholders[2]}
             style={fieldStyle}
           />
@@ -240,7 +257,7 @@ export const TimelineEventBalloon: React.FC<TimelineEventBalloonProps> = ({
           ])
         ) : (
           <div style={{ color: colors.gold, fontFamily: fonts.display, fontSize: "0.92rem" }}>
-            {formatDisplayTime(event, t)}
+            {formatDisplayTime(event, t, calendar)}
           </div>
         )}
       </div>
@@ -264,7 +281,7 @@ export const TimelineEventBalloon: React.FC<TimelineEventBalloonProps> = ({
         ) : hasDuration ? (
           <div style={{ color: colors.textSecondary, fontSize: "0.78rem" }}>
             {t("timeline.balloon.until", {
-              date: formatDisplayTime({ ...event, time_value: event.end_time_value! }, t),
+              date: formatDisplayTime({ ...event, time_value: event.end_time_value! }, t, calendar),
             })}
           </div>
         ) : null}
@@ -464,10 +481,11 @@ function clampInt(value: string, min: number, max: number): number {
 function formatDisplayTime(
   event: TimelineEvent,
   t: (key: string, vars?: Record<string, string | number>) => string,
+  calendar: CalendarConfig,
 ): string {
-  const { year, month, day } = valueToTimeInput(event.time_value);
+  const { year, month, day } = valueToTimeInput(event.time_value, calendar);
+  const name = monthName(month ?? 1, calendar);
   if (event.precision === "year") return t("timeline.balloon.yearDisplay", { year });
-  if (event.precision === "month")
-    return t("timeline.balloon.monthDisplay", { month: month ?? 1, year });
-  return t("timeline.balloon.dayDisplay", { day: day ?? 1, month: month ?? 1, year });
+  if (event.precision === "month") return t("timeline.balloon.monthDisplay", { month: name, year });
+  return t("timeline.balloon.dayDisplay", { day: day ?? 1, month: name, year });
 }
