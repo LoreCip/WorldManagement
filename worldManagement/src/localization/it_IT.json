@@ -67,16 +67,15 @@
       "Fazione": "Fazione"
     },
     "editor": {
-      "newArticle": "Nuovo articolo",
-      "searchPlaceholder": "Cerca...",
-      "mainHint": "Seleziona una voce dalla barra laterale, oppure crea una nuova voce per iniziare.",
       "titlePlaceholder": "Titolo della voce...",
       "openMapButton": "🗺️ Apri Mappa →",
       "confirmDelete": "Elimina definitivamente questa voce"
     },
-    "sidebar": {
+    "home": {
+      "back": "Indice",
+      "clearTags": "Azzera filtro",
+      "empty": "Il compendio è vuoto: crea la prima voce.",
       "title": "Compendio",
-      "subtitle": "Cronache dell'ambientazione",
       "newWiki": "+ Nuova voce",
       "searchPlaceholder": "Cerca nell'ambientazione…",
       "noResults": "Nessuna voce corrisponde alla ricerca.",

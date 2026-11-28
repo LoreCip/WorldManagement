@@ -65,11 +65,22 @@ pub fn save_article(state: State<'_, DbState>, mut article: Article) -> Result<S
     Ok(article.meta.id)
 }
 
+/// Tag dell'articolo `a`, separati da char(31) (un tag non puo contenerlo).
+const TAGS_OF_A: &str = "(SELECT GROUP_CONCAT(t.name, char(31)) FROM article_tags at JOIN tags t ON t.id = at.tag_id WHERE at.article_id = a.id)";
+
+fn split_tags(joined: Option<String>) -> Vec<String> {
+    joined
+        .map(|s| s.split('\u{1f}').map(String::from).collect())
+        .unwrap_or_default()
+}
+
 #[tauri::command]
 pub fn get_all_articles(state: State<'_, DbState>) -> Result<Vec<SearchResultItem>, String> {
     let conn = state.0.lock().map_str()?;
     let mut stmt = conn
-        .prepare("SELECT id, title, category, SUBSTR(content, 1, 100) FROM wiki_articles ORDER BY updated_at DESC")
+        .prepare(&format!(
+            "SELECT a.id, a.title, a.category, SUBSTR(a.content, 1, 100), {TAGS_OF_A} FROM wiki_articles a ORDER BY a.updated_at DESC"
+        ))
         .map_str()?;
 
     let list = stmt
@@ -81,6 +92,7 @@ pub fn get_all_articles(state: State<'_, DbState>) -> Result<Vec<SearchResultIte
                     category: row.get(2)?,
                 },
                 snippet: row.get(3)?,
+                tags: split_tags(row.get(4)?),
             })
         })
         .map_str()?
@@ -98,12 +110,12 @@ pub fn search_wiki(
     let conn = state.0.lock().map_str()?;
 
     let mut stmt = conn.prepare(
-        "SELECT a.id, a.title, a.category, snippet(wiki_fts, 1, '<mark>', '</mark>', '...', 15) as snippet
+        &format!("SELECT a.id, a.title, a.category, snippet(wiki_fts, 1, '<mark>', '</mark>', '...', 15) as snippet, {TAGS_OF_A}
          FROM wiki_fts f
          JOIN wiki_articles a ON f.rowid = a.rowid
          WHERE wiki_fts MATCH ?1
          ORDER BY rank
-         LIMIT 30"
+         LIMIT 30")
     ).map_str()?;
 
     let fts_query = format!("{}*", query);
@@ -116,6 +128,7 @@ pub fn search_wiki(
                     category: row.get(2)?,
                 },
                 snippet: row.get(3)?,
+                tags: split_tags(row.get(4)?),
             })
         })
         .map_str()?

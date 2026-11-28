@@ -67,16 +67,15 @@
       "Fazione": "Faction"
     },
     "editor": {
-      "newArticle": "New article",
-      "searchPlaceholder": "Search...",
-      "mainHint": "Select an entry from the sidebar, or create a new one to get started.",
       "titlePlaceholder": "Entry title...",
       "openMapButton": "🗺️ Open Map →",
       "confirmDelete": "Permanently delete this entry"
     },
-    "sidebar": {
+    "home": {
+      "back": "Index",
+      "clearTags": "Clear filter",
+      "empty": "The compendium is empty: create the first entry.",
       "title": "Compendium",
-      "subtitle": "World Chronicles",
       "newWiki": "+ New entry",
       "searchPlaceholder": "Search the world…",
       "noResults": "No entries match your search.",

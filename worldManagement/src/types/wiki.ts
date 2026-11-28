@@ -9,6 +9,7 @@ export interface ArticleMeta {
 
 export interface ArticleItem extends ArticleMeta {
   snippet: string;
+  tags: string[];
 }
 
 export interface Article extends ArticleMeta {

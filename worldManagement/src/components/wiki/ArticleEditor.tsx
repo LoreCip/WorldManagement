@@ -29,6 +29,8 @@ interface ArticleEditorProps {
   onNavigateToTitle?: (title: string) => void;
   onNavigateToCharacterSheet?: (sheetId: string) => void;
   onNavigateToMap?: (mapId: string) => void;
+  /** Torna all'indice del compendio. */
+  onBack: () => void;
 }
 
 // Orchestratore della vista articolo: possiede solo la composizione UI e
@@ -47,6 +49,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
   onNavigateToTitle,
   onNavigateToCharacterSheet,
   onNavigateToMap,
+  onBack,
 }) => {
   const { t } = useLocalization();
 
@@ -56,26 +59,6 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
   const handleRemoveTag = (tagToRemove: string) => {
     onChange({ ...article, tags: article.tags.filter((tag) => tag !== tagToRemove) });
   };
-
-  if (!article.id && !isEditing) {
-    return (
-      <main
-        style={{
-          flex: 1,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: colors.bgVoid,
-          color: colors.textFaint,
-          fontFamily: fonts.display,
-          fontStyle: "italic",
-          fontSize: "1.05rem",
-        }}
-      >
-        {t("wiki.editor.mainHint")}
-      </main>
-    );
-  }
 
   const categoryColor = getCategoryColor(article.category);
 
@@ -156,7 +139,12 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
         colorScheme: "dark",
       }}
     >
-      <ViewHeader title={headerTitle} actions={editActions}>
+      <ViewHeader
+        title={headerTitle}
+        actions={editActions}
+        onBack={onBack}
+        backLabel={t("wiki.home.back")}
+      >
         {/* Il badge categoria e colorato per categoria (rosso/verde/oro...),
             diversamente dal badge fisso oro di ViewHeader: resta qui come
             markup dedicato invece di forzarlo nello slot `badge`. */}
@@ -196,7 +184,11 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
                 pill
                 icon={Drama}
                 onClick={() => onNavigateToCharacterSheet(linkedSheetId)}
-                style={{ backgroundColor: `${colors.gold}1f`, color: colors.gold, borderColor: `${colors.gold}59` }}
+                style={{
+                  backgroundColor: `${colors.gold}1f`,
+                  color: colors.gold,
+                  borderColor: `${colors.gold}59`,
+                }}
               >
                 Apri Scheda PG →
               </Button>
@@ -209,7 +201,11 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
                 pill
                 icon={MapIcon}
                 onClick={() => onNavigateToMap(linkedMapId)}
-                style={{ backgroundColor: `${colors.gold}1f`, color: colors.gold, borderColor: `${colors.gold}59` }}
+                style={{
+                  backgroundColor: `${colors.gold}1f`,
+                  color: colors.gold,
+                  borderColor: `${colors.gold}59`,
+                }}
               >
                 {t("wiki.editor.openMapButton")}
               </Button>

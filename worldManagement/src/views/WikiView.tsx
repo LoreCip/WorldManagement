@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from "react";
-import { Sidebar } from "../components/wiki/Sidebar";
+import { WikiHome } from "../components/wiki/WikiHome";
 import { ArticleEditor } from "../components/wiki/ArticleEditor";
 import { useWiki } from "../hooks/useWiki";
 
@@ -19,6 +19,10 @@ export const WikiView: React.FC<WikiViewProps> = ({
   const {
     articles,
     searchQuery,
+    selectedTags,
+    setSelectedTags,
+    collapsedCategories,
+    setCollapsedCategories,
     currentArticle,
     isEditing,
     linkedSheetId,
@@ -29,6 +33,7 @@ export const WikiView: React.FC<WikiViewProps> = ({
     handleSelectArticle,
     handleSave,
     handleNewArticle,
+    handleGoHome,
     handleDeleteArticle,
     handleNavigateToTitle,
   } = useWiki();
@@ -51,29 +56,41 @@ export const WikiView: React.FC<WikiViewProps> = ({
     onSelectArticle?.(id);
   };
 
+  // Torna all'indice e dimentica la selezione, cosi rientrando nel tab non si riapre l'articolo.
+  const goHome = async () => {
+    if (await handleGoHome()) onSelectArticle?.(null);
+  };
+
   return (
     <div style={{ display: "flex", width: "100%", height: "100%" }}>
-      <Sidebar
-        articles={articles}
-        searchQuery={searchQuery}
-        selectedId={currentArticle.id}
-        onSearch={handleSearch}
-        onSelectArticle={onSelectArticleWrapper}
-        onNewArticle={handleNewArticle}
-      />
-      <ArticleEditor
-        article={currentArticle}
-        isEditing={isEditing}
-        linkedSheetId={linkedSheetId}
-        linkedMapId={linkedMapId}
-        onChange={setCurrentArticle}
-        onSave={handleSave}
-        onEdit={() => setIsEditing(true)}
-        onDelete={handleDeleteArticle}
-        onNavigateToTitle={handleNavigateToTitle}
-        onNavigateToCharacterSheet={onNavigateToCharacterSheet}
-        onNavigateToMap={onNavigateToMap}
-      />
+      {!currentArticle.id && !isEditing ? (
+        <WikiHome
+          articles={articles}
+          searchQuery={searchQuery}
+          onSearch={handleSearch}
+          selectedTags={selectedTags}
+          onSelectedTagsChange={setSelectedTags}
+          collapsedCategories={collapsedCategories}
+          onCollapsedCategoriesChange={setCollapsedCategories}
+          onSelectArticle={onSelectArticleWrapper}
+          onNewArticle={handleNewArticle}
+        />
+      ) : (
+        <ArticleEditor
+          article={currentArticle}
+          isEditing={isEditing}
+          linkedSheetId={linkedSheetId}
+          linkedMapId={linkedMapId}
+          onChange={setCurrentArticle}
+          onSave={handleSave}
+          onEdit={() => setIsEditing(true)}
+          onDelete={handleDeleteArticle}
+          onNavigateToTitle={handleNavigateToTitle}
+          onNavigateToCharacterSheet={onNavigateToCharacterSheet}
+          onNavigateToMap={onNavigateToMap}
+          onBack={goHome}
+        />
+      )}
     </div>
   );
 };

@@ -11,6 +11,9 @@ export function useWiki() {
   const confirm = useConfirm();
   const [articles, setArticles] = useState<ArticleItem[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
+  // Stato della home (filtro tag, categorie chiuse): sopravvive all'apertura di un articolo.
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [collapsedCategories, setCollapsedCategories] = useState<string[]>([]);
   const [currentArticle, setCurrentArticle] = useState<Article>(EMPTY_ARTICLE);
   const [isEditing, setIsEditing] = useState(false);
   const [linkedSheetId, setLinkedSheetId] = useState<string | null>(null);
@@ -121,6 +124,12 @@ export function useWiki() {
     loadIntoEditor(EMPTY_ARTICLE, true);
   }, [confirmDiscardChanges, loadIntoEditor]);
 
+  const handleGoHome = useCallback(async () => {
+    if (!(await confirmDiscardChanges())) return false;
+    loadIntoEditor(EMPTY_ARTICLE, false);
+    return true;
+  }, [confirmDiscardChanges, loadIntoEditor]);
+
   const handleDeleteArticle = useCallback(async () => {
     if (!currentArticle.id) return;
 
@@ -170,6 +179,10 @@ export function useWiki() {
   return {
     articles,
     searchQuery,
+    selectedTags,
+    setSelectedTags,
+    collapsedCategories,
+    setCollapsedCategories,
     currentArticle,
     isEditing,
     linkedSheetId,
@@ -180,6 +193,7 @@ export function useWiki() {
     handleSelectArticle,
     handleSave,
     handleNewArticle,
+    handleGoHome,
     handleDeleteArticle,
     handleNavigateToTitle,
   };

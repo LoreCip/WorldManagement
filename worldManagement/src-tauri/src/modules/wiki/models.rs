@@ -12,6 +12,7 @@ pub struct SearchResultItem {
     #[serde(flatten)]
     pub meta: ArticleMeta,
     pub snippet: String,
+    pub tags: Vec<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
