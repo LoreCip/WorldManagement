@@ -23,6 +23,7 @@ pub fn register_commands() -> impl Fn(tauri::ipc::Invoke) -> bool {
         wiki::save_article,
         wiki::get_all_articles,
         wiki::get_wiki_categories,
+        wiki::get_all_tags,
         wiki::save_wiki_category,
         wiki::delete_wiki_category,
         wiki::search_wiki,

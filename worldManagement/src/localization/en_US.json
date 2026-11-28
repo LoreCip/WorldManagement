@@ -91,7 +91,8 @@
     },
     "tag": {
       "delete": "×",
-      "placeholder": "Add tag and press Enter…"
+      "placeholder": "Add tag and press Enter…",
+      "tabHint": "Tab to pick it"
     },
     "categoryManager": {
       "title": "Compendium categories",

@@ -12,6 +12,8 @@ import { useLocalization } from "../../context/LocalizationContext";
 interface ArticleEditorProps {
   article: Article;
   categories: WikiCategory[];
+  /** Tutti i tag esistenti, dal piu usato: suggerimenti per TagInput. */
+  allTags: string[];
   isEditing: boolean;
   linkedSheetId: string | null;
   linkedMapId: string | null;
@@ -33,6 +35,7 @@ interface ArticleEditorProps {
 export const ArticleEditor: React.FC<ArticleEditorProps> = ({
   article,
   categories,
+  allTags,
   isEditing,
   linkedSheetId,
   linkedMapId,
@@ -221,6 +224,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
       >
         <TagInput
           tags={article.tags || []}
+          suggestions={allTags}
           isEditing={isEditing}
           onAddTag={handleAddTag}
           onRemoveTag={handleRemoveTag}

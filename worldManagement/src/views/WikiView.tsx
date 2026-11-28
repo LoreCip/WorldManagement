@@ -19,6 +19,7 @@ export const WikiView: React.FC<WikiViewProps> = ({
   const {
     articles,
     categories,
+    allTags,
     saveCategory,
     deleteCategory,
     searchQuery,
@@ -85,6 +86,7 @@ export const WikiView: React.FC<WikiViewProps> = ({
         <ArticleEditor
           article={currentArticle}
           categories={categories}
+          allTags={allTags}
           isEditing={isEditing}
           linkedSheetId={linkedSheetId}
           linkedMapId={linkedMapId}

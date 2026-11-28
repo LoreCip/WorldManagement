@@ -138,6 +138,24 @@ pub fn delete_wiki_category(state: State<'_, DbState>, name: String) -> Result<(
     Ok(())
 }
 
+/// Tag usati da almeno un articolo, dal piu usato (per i suggerimenti dell'editor).
+#[tauri::command]
+pub fn get_all_tags(state: State<'_, DbState>) -> Result<Vec<String>, String> {
+    let conn = state.0.lock().map_str()?;
+    let mut stmt = conn
+        .prepare(
+            "SELECT t.name FROM tags t JOIN article_tags at ON at.tag_id = t.id
+             GROUP BY t.id ORDER BY COUNT(*) DESC, t.name",
+        )
+        .map_str()?;
+    let tags = stmt
+        .query_map([], |row| row.get(0))
+        .map_str()?
+        .filter_map(Result::ok)
+        .collect();
+    Ok(tags)
+}
+
 #[tauri::command]
 pub fn get_all_articles(state: State<'_, DbState>) -> Result<Vec<SearchResultItem>, String> {
     let conn = state.0.lock().map_str()?;

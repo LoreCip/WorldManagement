@@ -11,6 +11,7 @@ export function useWiki() {
   const confirm = useConfirm();
   const [articles, setArticles] = useState<ArticleItem[]>([]);
   const [categories, setCategories] = useState<WikiCategory[]>([]);
+  const [allTags, setAllTags] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   // Stato della home (filtro tag, categorie chiuse): sopravvive all'apertura di un articolo.
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
@@ -54,9 +55,14 @@ export function useWiki() {
   }, []);
 
   // I conteggi per categoria cambiano con gli articoli: si ricaricano insieme.
+  // Anche i tag esistenti (suggerimenti dell'editor) cambiano solo salvando/eliminando.
   const loadCategories = useCallback(async () => {
-    const res = await invokeSafe<WikiCategory[]>("get_wiki_categories");
-    setCategories(res ?? []);
+    const [cats, tags] = await Promise.all([
+      invokeSafe<WikiCategory[]>("get_wiki_categories"),
+      invokeSafe<string[]>("get_all_tags"),
+    ]);
+    setCategories(cats ?? []);
+    setAllTags(tags ?? []);
   }, []);
 
   useEffect(() => {
@@ -201,6 +207,7 @@ export function useWiki() {
   return {
     articles,
     categories,
+    allTags,
     saveCategory,
     deleteCategory,
     searchQuery,
