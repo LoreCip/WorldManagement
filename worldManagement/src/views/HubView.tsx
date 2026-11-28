@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from "react";
-import type { LucideIcon } from "lucide-react";
 import { Settings } from "lucide-react";
 import { invokeSafe } from "../lib/ipc";
 import { useLocalization } from "../context/LocalizationContext";
@@ -18,67 +17,18 @@ interface HubViewProps {
   onOpenSettings: () => void;
 }
 
-interface HubModuleDef {
-  key: HubModuleKey;
-  numeral: string;
-  icon: LucideIcon;
-  titleKey: string;
-  descriptionKey: string;
-  countKey: string;
-  accent: string;
-}
-
-// Definizione statica dei moduli: icona, colore d'accento e texture
-// sono identità proprie del modulo, indipendenti da quale slot occupa.
-// Le icone riusano la stessa mappa della nav rail (navIcons) cosi'
-// l'identita' visiva di ogni modulo resta coerente tra hub e nav.
-const MODULES: HubModuleDef[] = [
-  {
-    key: "wiki",
-    numeral: "I",
-    icon: navIcons.wiki,
-    titleKey: "hub.wikiTitle",
-    descriptionKey: "hub.wikiDescription",
-    countKey: "hub.wikiCount",
-    accent: colors.gold,
-  },
-  {
-    key: "maps",
-    numeral: "II",
-    icon: navIcons.maps,
-    titleKey: "hub.mapsTitle",
-    descriptionKey: "hub.mapsDescription",
-    countKey: "hub.mapsCount",
-    accent: colors.verdigris,
-  },
-  {
-    key: "characters",
-    numeral: "III",
-    icon: navIcons.characters,
-    titleKey: "hub.charactersTitle",
-    descriptionKey: "hub.charactersDescription",
-    countKey: "hub.charactersCount",
-    accent: colors.crimson,
-  },
-  {
-    key: "timeline",
-    numeral: "IV",
-    icon: navIcons.timeline,
-    titleKey: "hub.timelineTitle",
-    descriptionKey: "hub.timelineDescription",
-    countKey: "hub.timelineCount",
-    accent: colors.indigo,
-  },
-  {
-    key: "relations",
-    numeral: "V",
-    icon: navIcons.relations,
-    titleKey: "hub.relationsTitle",
-    descriptionKey: "hub.relationsDescription",
-    countKey: "hub.relationsCount",
-    accent: colors.goldBright,
-  },
+// Definizione statica dei moduli: icona e colore d'accento sono identità
+// proprie del modulo, indipendenti da quale slot occupa. Le icone riusano la
+// mappa della nav rail (navIcons). Le chiavi di traduzione sono
+// hub.<key>Title / hub.<key>Description / hub.<key>Count.
+const MODULES: { key: HubModuleKey; accent: string }[] = [
+  { key: "wiki", accent: colors.gold },
+  { key: "maps", accent: colors.verdigris },
+  { key: "characters", accent: colors.crimson },
+  { key: "timeline", accent: colors.indigo },
+  { key: "relations", accent: colors.goldBright },
 ];
+const NUMERALS = ["I", "II", "III", "IV", "V"];
 
 // 5 slot: "hero" e "wide" grandi, "s1"/"s2" piccoli, "s3" striscia larga in
 // fondo (stesso ruolo visivo che prima occupava la striscia fissa di Relazioni,
@@ -97,9 +47,12 @@ const SLOT_GRID_AREA: Record<Slot, string> = {
 export const HubView: React.FC<HubViewProps> = ({ onNavigate, onOpenSettings }) => {
   const { t } = useLocalization();
 
-  // Ordine dei moduli: il primo occupa lo slot "hero". Parte da un ordine
-  // fisso e si aggiorna appena sappiamo qual è stata l'ultima tab visitata.
-  const [order, setOrder] = useState<HubModuleKey[]>(MODULES.map((m) => m.key));
+  // Ordine dei moduli: il primo occupa lo slot "hero", e cioè l'ultima tab visitata.
+  const [order] = useState<HubModuleKey[]>(() => {
+    const keys = MODULES.map((m) => m.key);
+    const last = localStorage.getItem(LAST_VISITED_TAB_KEY) as HubModuleKey | null;
+    return last && keys.includes(last) ? [last, ...keys.filter((k) => k !== last)] : keys;
+  });
 
   // Conteggi statici, caricati una volta all'apertura della hub (non un feed live).
   const [counts, setCounts] = useState<Record<HubModuleKey, number | null>>({
@@ -117,20 +70,6 @@ export const HubView: React.FC<HubViewProps> = ({ onNavigate, onOpenSettings }) 
     invokeSafe<WorldInfo>("get_active_world").then((world) => {
       if (world) setWorldName(world.name);
     });
-  }, []);
-
-  useEffect(() => {
-    let lastVisited: HubModuleKey | null = null;
-    try {
-      const raw = localStorage.getItem(LAST_VISITED_TAB_KEY);
-      if (raw && MODULES.some((m) => m.key === raw)) lastVisited = raw as HubModuleKey;
-    } catch {
-      lastVisited = null;
-    }
-
-    if (lastVisited) {
-      setOrder([lastVisited, ...MODULES.map((m) => m.key).filter((k) => k !== lastVisited)]);
-    }
   }, []);
 
   useEffect(() => {
@@ -229,10 +168,17 @@ export const HubView: React.FC<HubViewProps> = ({ onNavigate, onOpenSettings }) 
             gap: "1rem",
           }}
         >
-          {MODULES.map((mod) => {
+          {MODULES.map((mod, modIdx) => {
             const slot = slotOf(mod.key);
             const count = counts[mod.key];
             const isStrip = slot === "s3";
+            const Icon = navIcons[mod.key];
+            // Tile normale: numero e icona negli angoli, testo in basso.
+            // Striscia (s3): tutto su una riga.
+            const corner = (pos: React.CSSProperties) =>
+              isStrip ? {} : { position: "absolute" as const, ...pos };
+            const below = (marginTop: string) =>
+              isStrip ? {} : { position: "relative" as const, marginTop };
 
             return (
               <div
@@ -272,127 +218,66 @@ export const HubView: React.FC<HubViewProps> = ({ onNavigate, onOpenSettings }) 
                   }}
                 />
 
-                {isStrip ? (
-                  <>
-                    <span
-                      className={styles["hub-tile-num"]}
-                      style={{
-                        zIndex: 2,
-                        fontFamily: fonts.display,
-                        fontStyle: "italic",
-                        fontSize: "1rem",
-                        color: colors.gold,
-                        opacity: 0.7,
-                      }}
-                    >
-                      {mod.numeral}
-                    </span>
-                    <span className={styles["hub-tile-icon"]} style={{ zIndex: 2 }}>
-                      <mod.icon size={24} color={mod.accent} strokeWidth={1.5} aria-hidden="true" />
-                    </span>
-                    <span
-                      className={styles["hub-tile-title"]}
-                      style={{
-                        zIndex: 2,
-                        fontFamily: fonts.display,
-                        fontWeight: 600,
-                        color: colors.textPrimary,
-                      }}
-                    >
-                      {t(mod.titleKey)}
-                    </span>
-                    <span
-                      className={styles["hub-tile-desc"]}
-                      style={{ zIndex: 2, fontSize: "0.76rem", color: colors.textFaint }}
-                    >
-                      {t(mod.descriptionKey)}
-                    </span>
-                    <span
-                      style={{
-                        zIndex: 2,
-                        marginLeft: "auto",
-                        fontFamily: fonts.mono,
-                        fontSize: "0.7rem",
-                        color: colors.textFaint,
-                        whiteSpace: "nowrap",
-                      }}
-                    >
-                      {count !== null ? `${count} ${t(mod.countKey)}` : "—"}
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    <span
-                      className={styles["hub-tile-num"]}
-                      style={{
-                        position: "absolute",
-                        top: "1rem",
-                        left: "1.2rem",
-                        zIndex: 2,
-                        fontFamily: fonts.display,
-                        fontStyle: "italic",
-                        fontSize: "1rem",
-                        color: colors.gold,
-                        opacity: 0.7,
-                      }}
-                    >
-                      {mod.numeral}
-                    </span>
-                    <span
-                      className={styles["hub-tile-icon"]}
-                      style={{
-                        position: "absolute",
-                        top: "0.95rem",
-                        right: "1.1rem",
-                        zIndex: 2,
-                      }}
-                    >
-                      <mod.icon
-                        size={slot === "hero" ? 34 : 24}
-                        color={mod.accent}
-                        strokeWidth={1.5}
-                        aria-hidden="true"
-                      />
-                    </span>
-
-                    <span
-                      className={styles["hub-tile-title"]}
-                      style={{
-                        position: "relative",
-                        zIndex: 2,
-                        fontFamily: fonts.display,
-                        fontWeight: 600,
-                        color: colors.textPrimary,
-                      }}
-                    >
-                      {t(mod.titleKey)}
-                    </span>
-                    <span
-                      className={styles["hub-tile-desc"]}
-                      style={{
-                        position: "relative",
-                        zIndex: 2,
-                        fontSize: "0.76rem",
-                        color: colors.textFaint,
-                        marginTop: "0.3rem",
-                      }}
-                    >
-                      {t(mod.descriptionKey)}
-                    </span>
-                    <span
-                      style={{
-                        position: "relative",
-                        zIndex: 2,
-                        fontFamily: fonts.mono,
-                        fontSize: "0.7rem",
-                        color: colors.textFaint,
-                        marginTop: "0.5rem",
-                      }}
-                    >
-                      {count !== null ? `${count} ${t(mod.countKey)}` : "—"}
-                    </span>
-                  </>
-                )}
+                <span
+                  className={styles["hub-tile-num"]}
+                  style={{
+                    ...corner({ top: "1rem", left: "1.2rem" }),
+                    zIndex: 2,
+                    fontFamily: fonts.display,
+                    fontStyle: "italic",
+                    fontSize: "1rem",
+                    color: colors.gold,
+                    opacity: 0.7,
+                  }}
+                >
+                  {NUMERALS[modIdx]}
+                </span>
+                <span
+                  className={styles["hub-tile-icon"]}
+                  style={{ ...corner({ top: "0.95rem", right: "1.1rem" }), zIndex: 2 }}
+                >
+                  <Icon
+                    size={slot === "hero" ? 34 : 24}
+                    color={mod.accent}
+                    strokeWidth={1.5}
+                    aria-hidden="true"
+                  />
+                </span>
+                <span
+                  className={styles["hub-tile-title"]}
+                  style={{
+                    ...below("0"),
+                    zIndex: 2,
+                    fontFamily: fonts.display,
+                    fontWeight: 600,
+                    color: colors.textPrimary,
+                  }}
+                >
+                  {t(`hub.${mod.key}Title`)}
+                </span>
+                <span
+                  className={styles["hub-tile-desc"]}
+                  style={{
+                    ...below("0.3rem"),
+                    zIndex: 2,
+                    fontSize: "0.76rem",
+                    color: colors.textFaint,
+                  }}
+                >
+                  {t(`hub.${mod.key}Description`)}
+                </span>
+                <span
+                  style={{
+                    ...below("0.5rem"),
+                    ...(isStrip && { marginLeft: "auto", whiteSpace: "nowrap" }),
+                    zIndex: 2,
+                    fontFamily: fonts.mono,
+                    fontSize: "0.7rem",
+                    color: colors.textFaint,
+                  }}
+                >
+                  {count !== null ? `${count} ${t(`hub.${mod.key}Count`)}` : "—"}
+                </span>
               </div>
             );
           })}

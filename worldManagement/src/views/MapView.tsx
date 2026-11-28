@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { getCurrentWindow } from "@tauri-apps/api/window";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { useMaps } from "../hooks/useMaps";
 import { MapHeader } from "../components/maps/MapHeader";
 import { PortalControls } from "../components/maps/PortalControls";
@@ -57,46 +57,25 @@ export const MapView: React.FC<MapViewProps> = ({ onOpenArticle, initialMapId })
     jumpToMap(initialMapId);
   }, [initialMapId, maps, jumpToMap]);
 
-  // Gestione Drag & Drop nativa di Tauri
+  // Drag & Drop nativo di Tauri: un'immagine rilasciata apre "nuova mappa".
   useEffect(() => {
-    let unlistens: Array<() => void> = [];
-    let isMounted = true;
-
-    const setupListeners = async () => {
-      const win = getCurrentWindow();
-
-      const u1 = await win.listen<{ paths: string[] }>("tauri://drag-drop", (event) => {
-        setIsHoveringDrop(false);
-        const paths = event.payload.paths;
-
-        if (paths && paths.length > 0) {
-          const firstPath = paths[0];
-          const ext = firstPath.split(".").pop()?.toLowerCase();
-
-          if (["png", "jpg", "jpeg", "webp"].includes(ext || "")) {
-            setDroppedFilePath(firstPath);
-            setIsAddMapOpen(true);
-          }
+    let unlisten: (() => void) | undefined;
+    let cancelled = false;
+    getCurrentWebview()
+      .onDragDropEvent(({ payload }) => {
+        setIsHoveringDrop(payload.type === "enter" || payload.type === "over");
+        if (payload.type !== "drop") return;
+        const [first] = payload.paths;
+        const ext = first?.split(".").pop()?.toLowerCase() ?? "";
+        if (["png", "jpg", "jpeg", "webp"].includes(ext)) {
+          setDroppedFilePath(first);
+          setIsAddMapOpen(true);
         }
-      });
-
-      const u2 = await win.listen("tauri://drag-over", () => setIsHoveringDrop(true));
-      const u3 = await win.listen("tauri://drag-cancelled", () => setIsHoveringDrop(false));
-
-      if (isMounted) {
-        unlistens = [u1, u2, u3];
-      } else {
-        u1();
-        u2();
-        u3();
-      }
-    };
-
-    setupListeners();
-
+      })
+      .then((stop) => (cancelled ? stop() : (unlisten = stop)));
     return () => {
-      isMounted = false;
-      unlistens.forEach((unlisten) => unlisten());
+      cancelled = true;
+      unlisten?.();
     };
   }, []);
 

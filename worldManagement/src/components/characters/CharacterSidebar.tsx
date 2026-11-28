@@ -3,7 +3,7 @@ import { Drama } from "lucide-react";
 import { CharacterSheet, GameSystem } from "../../types/character";
 import { colors, fonts, radii } from "../theme/theme";
 import { useLocalization } from "../../context/LocalizationContext";
-import { SidebarLayout } from "../common/SidebarLayout";
+import { SidebarLayout, SidebarSearch, SidebarEmpty, SidebarItem } from "../common/SidebarLayout";
 import { Icon } from "../common/Icon";
 import { Button } from "../common/Button";
 
@@ -105,58 +105,27 @@ export const CharacterSidebar: React.FC<CharacterSidebarProps> = ({
         </Button>
       </div>
 
-      {/* Ricerca */}
-      <div style={{ position: "relative", marginBottom: "1.3rem" }}>
-        <input
-          type="text"
-          placeholder={t("characters.sidebar.searchPlaceholder")}
-          value={searchQuery}
-          onChange={(e) => onSearchChange(e.target.value)}
-          style={{
-            width: "100%",
-            padding: "0.5rem 0.4rem",
-            backgroundColor: "transparent",
-            border: "none",
-            borderBottom: `1px solid ${colors.border}`,
-            color: colors.textPrimary,
-            fontSize: "0.88rem",
-            outline: "none",
-            boxSizing: "border-box",
-          }}
-        />
-      </div>
+      <SidebarSearch
+        value={searchQuery}
+        onChange={onSearchChange}
+        placeholder={t("characters.sidebar.searchPlaceholder")}
+      />
 
       {/* Lista Personaggi */}
       <div style={{ flex: 1, overflowY: "auto" }}>
         {filteredSheets.length === 0 ? (
-          <div
-            style={{
-              color: colors.textFaint,
-              fontStyle: "italic",
-              textAlign: "center",
-              marginTop: "2rem",
-              fontSize: "0.9rem",
-            }}
-          >
-            {t("characters.sidebar.noResults")}
-          </div>
+          <SidebarEmpty>{t("characters.sidebar.noResults")}</SidebarEmpty>
         ) : (
           filteredSheets.map((sheet) => {
             const isSelected = selectedSheetId === sheet.id;
             const system = systems.find((sys) => sys.id === sheet.system_id);
 
             return (
-              <div
+              <SidebarItem
                 key={sheet.id}
+                selected={isSelected}
+                accent={colors.gold}
                 onClick={() => onSelectSheet(sheet.id)}
-                style={{
-                  padding: "0.65rem 0.75rem",
-                  borderRadius: radii.sm,
-                  backgroundColor: isSelected ? colors.bgPanelRaised : "transparent",
-                  borderLeft: `3px solid ${isSelected ? colors.gold : "transparent"}`,
-                  cursor: "pointer",
-                  marginBottom: "0.3rem",
-                }}
               >
                 <div
                   style={{
@@ -178,7 +147,7 @@ export const CharacterSidebar: React.FC<CharacterSidebarProps> = ({
                 >
                   {system?.name || t("characters.sidebar.unknownSystem")}
                 </div>
-              </div>
+              </SidebarItem>
             );
           })
         )}

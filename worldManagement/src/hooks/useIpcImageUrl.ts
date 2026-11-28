@@ -23,22 +23,17 @@ function toDataUrl(buffer: ArrayBuffer): Promise<string> {
 // protocollo `asset://`) e la espone come data URL. Si usa un data URL e non
 // un blob URL perche' in WebView2 il blob revocato/perso durante i re-render
 // di Leaflet produce ERR_FILE_NOT_FOUND; un data URL non ha un ciclo di vita.
-export function useIpcImageUrl(
-  command: string,
-  args: Record<string, unknown> | null,
-): { url: string | null; error: boolean } {
+export function useIpcImageUrl(imagePath: string): { url: string | null; error: boolean } {
   const [url, setUrl] = useState<string | null>(null);
   const [error, setError] = useState(false);
 
   useEffect(() => {
     setUrl(null);
     setError(false);
-    if (!args) return;
-
     let cancelled = false;
 
     (async () => {
-      const bytes = await invokeSafe<ArrayBuffer>(command, args);
+      const bytes = await invokeSafe<ArrayBuffer>("read_map_image_bytes", { imagePath });
       if (cancelled) return;
       if (!bytes) {
         setError(true);
@@ -56,8 +51,7 @@ export function useIpcImageUrl(
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [command, JSON.stringify(args)]);
+  }, [imagePath]);
 
   return { url, error };
 }

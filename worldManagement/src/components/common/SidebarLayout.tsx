@@ -1,5 +1,6 @@
 import React from "react";
-import { colors, fonts } from "../theme/theme";
+import { Search } from "lucide-react";
+import { colors, fonts, radii } from "../theme/theme";
 
 export interface SidebarLayoutProps {
   icon: React.ReactNode;
@@ -78,3 +79,84 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
     </aside>
   );
 };
+
+// Parti comuni alle sidebar di modulo (wiki, mappe, personaggi).
+
+export const SidebarSearch: React.FC<{
+  value: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+}> = ({ value, onChange, placeholder }) => (
+  <div style={{ position: "relative", marginBottom: "1.3rem" }}>
+    <Search
+      size={14}
+      color={colors.textFaint}
+      strokeWidth={1.75}
+      style={{ position: "absolute", left: "0.15rem", top: "50%", transform: "translateY(-50%)" }}
+    />
+    <input
+      type="text"
+      placeholder={placeholder}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      style={{
+        width: "100%",
+        padding: "0.5rem 0.4rem 0.5rem 1.5rem",
+        backgroundColor: "transparent",
+        border: "none",
+        borderBottom: `1px solid ${colors.border}`,
+        fontFamily: fonts.body,
+        fontSize: "0.88rem",
+        borderRadius: 0,
+        transition: "border-color 0.15s ease",
+      }}
+      onFocus={(e) => (e.currentTarget.style.borderBottomColor = colors.gold)}
+      onBlur={(e) => (e.currentTarget.style.borderBottomColor = colors.border)}
+    />
+  </div>
+);
+
+export const SidebarEmpty: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <div
+    style={{
+      color: colors.textFaint,
+      fontFamily: fonts.display,
+      fontStyle: "italic",
+      fontSize: "0.95rem",
+      textAlign: "center",
+      marginTop: "2rem",
+    }}
+  >
+    {children}
+  </div>
+);
+
+export const SidebarItem: React.FC<{
+  selected: boolean;
+  accent: string;
+  onClick: () => void;
+  indent?: number;
+  children: React.ReactNode;
+}> = ({ selected, accent, onClick, indent = 0, children }) => (
+  <div
+    onClick={onClick}
+    style={{
+      padding: "0.65rem 0.75rem",
+      paddingLeft: `${0.75 + indent * 0.85}rem`,
+      borderRadius: radii.sm,
+      backgroundColor: selected ? colors.bgPanelRaised : "transparent",
+      borderLeft: `3px solid ${selected ? accent : "transparent"}`,
+      cursor: "pointer",
+      marginBottom: "0.3rem",
+      transition: "background-color 0.15s ease, border-color 0.15s ease",
+    }}
+    onMouseEnter={(e) => {
+      if (!selected) e.currentTarget.style.backgroundColor = colors.bgPanelRaised + "80";
+    }}
+    onMouseLeave={(e) => {
+      if (!selected) e.currentTarget.style.backgroundColor = "transparent";
+    }}
+  >
+    {children}
+  </div>
+);

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { invokeSafe, invokeOk } from "../lib/ipc";
 import { useLocalization } from "../context/LocalizationContext";
 import { useToast } from "../components/common/Toast";
@@ -36,7 +36,11 @@ export function useCharacters() {
   const [systems, setSystems] = useState<GameSystem[]>([]);
   const [sheets, setSheets] = useState<CharacterSheet[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedSheet, setSelectedSheet] = useState<CharacterSheet | null>(null);
+  const [selectedSheetId, setSelectedSheetId] = useState<string | null>(null);
+  const selectedSheet = useMemo(
+    () => sheets.find((s) => s.id === selectedSheetId) ?? null,
+    [sheets, selectedSheetId],
+  );
   const [isSystemModalOpen, setIsSystemModalOpen] = useState(false);
   const [isNewSheetModalOpen, setIsNewSheetModalOpen] = useState(false);
 
@@ -81,12 +85,7 @@ export function useCharacters() {
     });
   }, [loadInitialData]);
 
-  const handleSelectSheet = useCallback(
-    (id: string) => {
-      setSelectedSheet(sheets.find((s) => s.id === id) || null);
-    },
-    [sheets],
-  );
+  const handleSelectSheet = setSelectedSheetId;
 
   // Apre il modal di richiesta nome; la creazione vera avviene in createNewSheet
   const handleNewSheet = useCallback(() => {
@@ -123,7 +122,7 @@ export function useCharacters() {
       }
 
       await loadInitialData();
-      setSelectedSheet({ ...payload, id: savedId, article_id: payload.article_id ?? null });
+      setSelectedSheetId(savedId);
       setIsNewSheetModalOpen(false);
     },
     [activeSystemId, loadInitialData, t, showToast],
@@ -135,7 +134,7 @@ export function useCharacters() {
 
       if (!(await invokeOk("delete_character_sheet", { id }))) return;
 
-      setSelectedSheet(null);
+      setSelectedSheetId(null);
       await loadInitialData();
     },
     [loadInitialData, t, confirm],
@@ -164,9 +163,7 @@ export function useCharacters() {
   // reload). Qui basta passare i campi che cambiano.
   const updateSheet = useCallback(
     async (partial: Partial<CharacterSheet> & { id: string }): Promise<boolean> => {
-      const current =
-        sheets.find((s) => s.id === partial.id) ??
-        (selectedSheet?.id === partial.id ? selectedSheet : null);
+      const current = sheets.find((s) => s.id === partial.id);
       if (!current) return false;
 
       const merged: CharacterSheet = { ...current, ...partial };
@@ -182,11 +179,10 @@ export function useCharacters() {
       const savedId = await invokeSafe<string>("save_character_sheet", { payload });
       if (savedId === null) return false;
 
-      setSelectedSheet((prev) => (prev && prev.id === merged.id ? merged : prev));
       setSheets((prev) => prev.map((s) => (s.id === merged.id ? merged : s)));
       return true;
     },
-    [sheets, selectedSheet],
+    [sheets],
   );
 
   return {

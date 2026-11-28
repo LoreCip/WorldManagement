@@ -1,12 +1,11 @@
 import React, { useState, useMemo } from "react";
-import { Plus, Search } from "lucide-react";
+import { Plus } from "lucide-react";
 import { MapItem } from "../../types/map";
 import { flattenMapHierarchy } from "../../utils/mapHierarchy";
-import { colors, fonts, radii } from "../theme/theme";
+import { colors, fonts } from "../theme/theme";
 import { useLocalization } from "../../context/LocalizationContext";
-import { SidebarLayout } from "../common/SidebarLayout";
+import { SidebarLayout, SidebarSearch, SidebarEmpty, SidebarItem } from "../common/SidebarLayout";
 import { Button } from "../common/Button";
-import { Icon } from "../common/Icon";
 import { CompendiumIcon as MapMarkIcon } from "../common/icons/CompendiumIcon";
 
 interface MapSidebarProps {
@@ -51,77 +50,26 @@ export const MapSidebar: React.FC<MapSidebarProps> = ({
         {t("maps.form.newMap")}
       </Button>
 
-      {/* Ricerca */}
-      <div style={{ position: "relative", marginBottom: "1.3rem" }}>
-        <Icon
-          icon={Search}
-          size={14}
-          color={colors.textFaint}
-          style={{ position: "absolute", left: "0.15rem", top: "50%", transform: "translateY(-50%)" }}
-        />
-        <input
-          type="text"
-          placeholder={t("maps.sidebar.searchPlaceholder")}
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          style={{
-            width: "100%",
-            padding: "0.5rem 0.4rem 0.5rem 1.5rem",
-            backgroundColor: "transparent",
-            border: "none",
-            borderBottom: `1px solid ${colors.border}`,
-            color: colors.textPrimary,
-            fontFamily: fonts.body,
-            fontSize: "0.88rem",
-            borderRadius: 0,
-            boxSizing: "border-box",
-            outline: "none",
-            transition: "border-color 0.15s ease",
-          }}
-          onFocus={(e) => (e.currentTarget.style.borderBottomColor = colors.gold)}
-          onBlur={(e) => (e.currentTarget.style.borderBottomColor = colors.border)}
-        />
-      </div>
+      <SidebarSearch
+        value={searchQuery}
+        onChange={setSearchQuery}
+        placeholder={t("maps.sidebar.searchPlaceholder")}
+      />
 
       {/* Lista Mappe in Albero Gerarchico */}
       <div style={{ flex: 1, overflowY: "auto" }}>
         {filteredHierarchy.length === 0 ? (
-          <div
-            style={{
-              color: colors.textFaint,
-              fontFamily: fonts.display,
-              fontStyle: "italic",
-              fontSize: "0.95rem",
-              textAlign: "center",
-              marginTop: "2rem",
-            }}
-          >
-            {t("maps.sidebar.noResults")}
-          </div>
+          <SidebarEmpty>{t("maps.sidebar.noResults")}</SidebarEmpty>
         ) : (
           filteredHierarchy.map(({ map, level }) => {
             const isSelected = currentMapId === map.id;
             return (
-              <div
+              <SidebarItem
                 key={map.id}
+                selected={isSelected}
+                accent={colors.gold}
+                indent={level}
                 onClick={() => onSelectMap(map.id)}
-                style={{
-                  padding: "0.65rem 0.75rem",
-                  paddingLeft: `${0.75 + level * 0.85}rem`,
-                  borderRadius: radii.sm,
-                  backgroundColor: isSelected ? colors.bgPanelRaised : "transparent",
-                  borderLeft: `3px solid ${isSelected ? colors.gold : "transparent"}`,
-                  cursor: "pointer",
-                  marginBottom: "0.3rem",
-                  transition: "background-color 0.15s ease, border-color 0.15s ease",
-                }}
-                onMouseEnter={(e) => {
-                  if (!isSelected)
-                    e.currentTarget.style.backgroundColor = colors.bgPanelRaised + "80";
-                }}
-                onMouseLeave={(e) => {
-                  if (!isSelected) e.currentTarget.style.backgroundColor = "transparent";
-                }}
               >
                 <div
                   style={{
@@ -149,7 +97,7 @@ export const MapSidebar: React.FC<MapSidebarProps> = ({
                 >
                   {level === 0 ? t("maps.sidebar.mainMap") : t("maps.sidebar.subMap") + ` ${level}`}
                 </div>
-              </div>
+              </SidebarItem>
             );
           })
         )}

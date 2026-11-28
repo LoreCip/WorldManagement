@@ -98,9 +98,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
   onDeletePortal,
 }) => {
   const { t } = useLocalization();
-  const { url: imageUrl, error: imageLoadError } = useIpcImageUrl("read_map_image_bytes", {
-    imagePath: map.image_path,
-  });
+  const { url: imageUrl, error: imageLoadError } = useIpcImageUrl(map.image_path);
   const bounds: L.LatLngBoundsExpression = [
     [0, 0],
     [map.height || 1080, map.width || 1920],

@@ -22,6 +22,13 @@ export function useWiki() {
   const savedSnapshotRef = useRef<string>(JSON.stringify(EMPTY_ARTICLE));
   const isDirty = isEditing && JSON.stringify(currentArticle) !== savedSnapshotRef.current;
 
+  // Mostra `article` nell'editor e lo marca come versione salvata.
+  const loadIntoEditor = useCallback((article: Article, editing: boolean) => {
+    setCurrentArticle(article);
+    savedSnapshotRef.current = JSON.stringify(article);
+    setIsEditing(editing);
+  }, []);
+
   const confirmDiscardChanges = useCallback(async () => {
     if (!isDirty) return true;
     return confirm(t("wiki.hook.unsavedChangesConfirm"));
@@ -91,12 +98,10 @@ export function useWiki() {
 
       const res = await invokeSafe<Article>("get_article_by_id", { id });
       if (res) {
-        setCurrentArticle(res);
-        savedSnapshotRef.current = JSON.stringify(res);
-        setIsEditing(false);
+        loadIntoEditor(res, false);
       }
     },
-    [confirmDiscardChanges],
+    [confirmDiscardChanges, loadIntoEditor],
   );
 
   const handleSave = useCallback(async () => {
@@ -106,19 +111,15 @@ export function useWiki() {
     if (savedId === null) return;
 
     const saved = { ...currentArticle, id: savedId };
-    setCurrentArticle(saved);
-    savedSnapshotRef.current = JSON.stringify(saved);
-    setIsEditing(false);
+    loadIntoEditor(saved, false);
     await loadArticles();
-  }, [currentArticle, loadArticles]);
+  }, [currentArticle, loadArticles, loadIntoEditor]);
 
   const handleNewArticle = useCallback(async () => {
     if (!(await confirmDiscardChanges())) return;
 
-    setCurrentArticle(EMPTY_ARTICLE);
-    savedSnapshotRef.current = JSON.stringify(EMPTY_ARTICLE);
-    setIsEditing(true);
-  }, [confirmDiscardChanges]);
+    loadIntoEditor(EMPTY_ARTICLE, true);
+  }, [confirmDiscardChanges, loadIntoEditor]);
 
   const handleDeleteArticle = useCallback(async () => {
     if (!currentArticle.id) return;
@@ -128,11 +129,9 @@ export function useWiki() {
 
     if (!(await invokeOk("delete_article", { id: currentArticle.id }))) return;
 
-    setCurrentArticle(EMPTY_ARTICLE);
-    savedSnapshotRef.current = JSON.stringify(EMPTY_ARTICLE);
-    setIsEditing(false);
+    loadIntoEditor(EMPTY_ARTICLE, false);
     await loadArticles();
-  }, [currentArticle.id, loadArticles, t, confirm]);
+  }, [currentArticle.id, loadArticles, t, confirm, loadIntoEditor]);
 
   const handleNavigateToTitle = useCallback(
     async (title: string) => {
@@ -163,11 +162,9 @@ export function useWiki() {
         category: "Lore",
         tags: [],
       };
-      setCurrentArticle(draft);
-      savedSnapshotRef.current = JSON.stringify(draft);
-      setIsEditing(true);
+      loadIntoEditor(draft, true);
     },
-    [articles, handleSelectArticle, t, confirm, confirmDiscardChanges],
+    [articles, handleSelectArticle, t, confirm, confirmDiscardChanges, loadIntoEditor],
   );
 
   return {

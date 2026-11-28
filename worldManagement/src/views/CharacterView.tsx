@@ -76,21 +76,18 @@ export const CharacterView: React.FC<CharacterViewProps> = ({
     }
   }, [initialSheetId, sheets, handleSelectSheet]);
 
+  // Chiede conferma prima di abbandonare modifiche non salvate al PDF.
+  const confirmLeave = async () =>
+    !isDirty || (await confirm(t("characters.hook.unsavedChangesConfirm")));
+
   const onSelectSheetWrapper = async (id: string) => {
-    if (selectedSheet && id !== selectedSheet.id && isDirty) {
-      const proceed = await confirm(t("characters.hook.unsavedChangesConfirm"));
-      if (!proceed) return;
-    }
+    if (id !== selectedSheet?.id && !(await confirmLeave())) return;
     handleSelectSheet(id);
     onSelectSheet?.(id);
   };
 
   const onCreateSheetWrapper = async (name: string) => {
-    if (selectedSheet && isDirty) {
-      const proceed = await confirm(t("characters.hook.unsavedChangesConfirm"));
-      if (!proceed) return;
-    }
-    await createNewSheet(name);
+    if (await confirmLeave()) await createNewSheet(name);
   };
 
   const selectedSystem = useMemo(() => {
@@ -100,34 +97,24 @@ export const CharacterView: React.FC<CharacterViewProps> = ({
 
   const activeVariant = selectedSheet?.sheet_variant || "pg";
 
-  const availableVariants = useMemo(() => {
-    if (!selectedSystem) return ["pg"];
+  // Template PDF del sistema: pdf_template_pg (o il legacy pdf_template) e,
+  // opzionale, pdf_template_png.
+  const schema = useMemo<Record<string, string | undefined>>(() => {
     try {
-      const parsedSchema = JSON.parse(selectedSystem.schema_json);
-      const variants: string[] = [];
-      if (parsedSchema.pdf_template_pg || parsedSchema.pdf_template) variants.push("pg");
-      if (parsedSchema.pdf_template_png) variants.push("png");
-      return variants.length > 0 ? variants : ["pg"];
+      return JSON.parse(selectedSystem?.schema_json ?? "{}");
     } catch {
-      return ["pg"];
+      return {};
     }
   }, [selectedSystem]);
-
-  const pdfTemplateFilename = useMemo(() => {
-    if (!selectedSystem) return "5E_CharacterSheet_Fillable.pdf";
-    try {
-      const parsedSchema = JSON.parse(selectedSystem.schema_json);
-      if (activeVariant === "png" && parsedSchema.pdf_template_png)
-        return parsedSchema.pdf_template_png;
-      return (
-        parsedSchema.pdf_template_pg ||
-        parsedSchema.pdf_template ||
-        "5E_CharacterSheet_Fillable.pdf"
-      );
-    } catch {
-      return "5E_CharacterSheet_Fillable.pdf";
-    }
-  }, [selectedSystem, activeVariant]);
+  const pgTemplate = schema.pdf_template_pg || schema.pdf_template;
+  const availableVariants = [
+    ...(pgTemplate || !schema.pdf_template_png ? ["pg"] : []),
+    ...(schema.pdf_template_png ? ["png"] : []),
+  ];
+  const pdfTemplateFilename =
+    (activeVariant === "png" && schema.pdf_template_png) ||
+    pgTemplate ||
+    "5E_CharacterSheet_Fillable.pdf";
 
   // Lo zoom possiede il ref del contenitore scrollabile (serve al suo
   // listener "wheel"); il sottosistema PDF lo riusa in sola lettura per
