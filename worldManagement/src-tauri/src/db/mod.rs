@@ -44,6 +44,12 @@ pub fn init_database(conn: &Connection) -> Result<(), rusqlite::Error> {
             INSERT INTO wiki_fts(rowid, title, content, category) VALUES (new.rowid, new.title, new.content, new.category);
         END;
 
+        -- Categorie degli articoli: gli articoli le richiamano per nome (wiki_articles.category).
+        CREATE TABLE IF NOT EXISTS wiki_categories (
+            name TEXT PRIMARY KEY NOT NULL,
+            color TEXT NOT NULL
+        );
+
         CREATE TABLE IF NOT EXISTS tags (
             id TEXT PRIMARY KEY NOT NULL,
             name TEXT UNIQUE NOT NULL
@@ -235,6 +241,7 @@ pub fn init_database(conn: &Connection) -> Result<(), rusqlite::Error> {
     add_column_if_missing(conn, "graph_edges", "description", "TEXT")?;
     migrate_graph_view_json(conn)?;
     ensure_default_timeline_categories_exist(conn)?;
+    ensure_wiki_categories_exist(conn)?;
     ensure_campaign_settings_row_exists(conn)?;
     Ok(())
 }
@@ -313,6 +320,25 @@ fn migrate_graph_view_json(conn: &Connection) -> Result<(), rusqlite::Error> {
 pub fn ensure_campaign_settings_row_exists(conn: &Connection) -> Result<(), rusqlite::Error> {
     conn.execute(
         "INSERT OR IGNORE INTO campaign_settings (id, current_date_value) VALUES (1, NULL)",
+        [],
+    )?;
+    Ok(())
+}
+
+/// Categorie wiki: le quattro predefinite alla prima creazione, poi ogni categoria
+/// gia usata da un articolo ma senza riga (es. create prima di questa tabella).
+pub fn ensure_wiki_categories_exist(conn: &Connection) -> Result<(), rusqlite::Error> {
+    let count: i64 = conn.query_row("SELECT COUNT(*) FROM wiki_categories", [], |row| row.get(0))?;
+    if count == 0 {
+        conn.execute_batch(
+            "INSERT INTO wiki_categories (name, color) VALUES
+                ('Lore', '#c9a15a'), ('Personaggio', '#b6544a'),
+                ('Luogo', '#5f9484'), ('Fazione', '#7579ad');",
+        )?;
+    }
+    conn.execute(
+        "INSERT OR IGNORE INTO wiki_categories (name, color)
+         SELECT DISTINCT category, '#c9a15a' FROM wiki_articles WHERE category <> ''",
         [],
     )?;
     Ok(())
@@ -413,6 +439,25 @@ pub fn ensure_default_game_systems_exist(conn: &Connection) -> Result<(), rusqli
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn adopts_categories_already_used_by_articles() {
+        let conn = Connection::open_in_memory().unwrap();
+        init_database(&conn).unwrap();
+        conn.execute_batch(
+            "INSERT INTO wiki_articles (id, title, content, category) VALUES ('1', 'Shiva', '', 'Divinità');",
+        )
+        .unwrap();
+        ensure_wiki_categories_exist(&conn).unwrap();
+        let names: Vec<String> = conn
+            .prepare("SELECT name FROM wiki_categories ORDER BY name")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        assert_eq!(names, ["Divinità", "Fazione", "Lore", "Luogo", "Personaggio"]);
+    }
 
     #[test]
     fn migrates_graph_view_json_into_tables() {

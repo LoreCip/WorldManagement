@@ -79,7 +79,10 @@
       "newWiki": "+ Nuova voce",
       "searchPlaceholder": "Cerca nell'ambientazione…",
       "noResults": "Nessuna voce corrisponde alla ricerca.",
-      "noSnippet": "Nessun contenuto…"
+      "noSnippet": "Nessun contenuto…",
+      "manageCategories": "Categorie",
+      "filterTags": "Filtra tag…",
+      "moreTags": "+{{count}} altri"
     },
     "hook": {
       "deleteArticleConfirm": "Sei sicuro di voler eliminare questa voce?",
@@ -88,7 +91,14 @@
     },
     "tag": {
       "delete": "×",
-      "placeholder": "Aggiungi tag e premi Invio…"
+      "placeholder": "Aggiungi tag e premi Invio…",
+      "tabHint": "Tab per sceglierlo"
+    },
+    "categoryManager": {
+      "title": "Categorie del compendio",
+      "namePlaceholder": "Nuova categoria…",
+      "changeColor": "Cambia colore",
+      "inUse": "Usata da almeno una voce: spostale prima in un'altra categoria"
     }
   },
   "characters": {

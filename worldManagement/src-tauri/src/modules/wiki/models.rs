@@ -8,6 +8,14 @@ pub struct ArticleMeta {
 }
 
 #[derive(Debug, Serialize, Deserialize)]
+pub struct WikiCategory {
+    pub name: String,
+    pub color: String,
+    /// Articoli che la usano: una categoria si puo eliminare solo se e 0.
+    pub count: i64,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
 pub struct SearchResultItem {
     #[serde(flatten)]
     pub meta: ArticleMeta,

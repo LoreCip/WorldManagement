@@ -6,21 +6,41 @@ import { Button } from "../common/Button";
 
 interface TagInputProps {
   tags: string[];
+  /** Tag esistenti, dal piu usato. */
+  suggestions: string[];
   isEditing: boolean;
   onAddTag: (tag: string) => void;
   onRemoveTag: (tag: string) => void;
 }
 
-export const TagInput: React.FC<TagInputProps> = ({ tags, isEditing, onAddTag, onRemoveTag }) => {
+export const TagInput: React.FC<TagInputProps> = ({
+  tags,
+  suggestions,
+  isEditing,
+  onAddTag,
+  onRemoveTag,
+}) => {
   const { t } = useLocalization();
   const [input, setInput] = useState("");
 
+  const add = (tag: string) => {
+    onAddTag(tag);
+    setInput("");
+  };
+
+  // Tag esistenti che contengono quanto scritto (i primi 6, dai piu usati).
+  const query = input.trim().toLowerCase();
+  const matches = query
+    ? suggestions.filter((s) => s.includes(query) && !tags.includes(s)).slice(0, 6)
+    : [];
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if ((e.key === "Enter" || e.key === ",") && input.trim()) {
+    if ((e.key === "Enter" || e.key === ",") && query) {
       e.preventDefault();
-      const cleanTag = input.trim().replace(",", "").toLowerCase();
-      onAddTag(cleanTag);
-      setInput("");
+      add(query.replace(",", ""));
+    } else if (e.key === "Tab" && matches.length > 0) {
+      e.preventDefault();
+      add(matches[0]);
     }
   };
 
@@ -84,6 +104,19 @@ export const TagInput: React.FC<TagInputProps> = ({ tags, isEditing, onAddTag, o
           }}
         />
       )}
+
+      {matches.map((tag, i) => (
+        <Button
+          key={tag}
+          variant="ghost"
+          size="sm"
+          pill
+          onClick={() => add(tag)}
+          title={i === 0 ? t("wiki.tag.tabHint") : undefined}
+        >
+          #{tag}
+        </Button>
+      ))}
     </div>
   );
 };
