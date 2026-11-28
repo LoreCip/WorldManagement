@@ -31,7 +31,8 @@ const LABEL_MAX_CHARS = 34;
 const MARKER_R = 7;
 
 const POINT_LANE_STEP = 44;
-const POINT_LANE_BASE = 34;
+// Sotto l'asse prima ci sono anni e interruzioni, poi la prima corsia.
+const POINT_LANE_BASE = 62;
 const POINT_LABEL_GAP_PX = 12;
 // Eventi che non trovano corsia e distano meno di cosi finiscono nello stesso "+N".
 const OVERFLOW_MERGE_PX = 40;
@@ -52,8 +53,38 @@ interface Cluster {
   items: TimelineEventListItem[];
 }
 
-// Larghezza stimata di un testo (la stessa usata per lo sfondo di TextChip).
-const textWidth = (text: string, fontSize: number) => text.length * (fontSize * 0.56) + 12;
+const ERA_FONT = 13;
+
+// Larghezza reale di un testo nel font dato; stima grossolana dove non c'e un
+// canvas (test). Senza cache: col font non ancora caricato darebbe valori vecchi.
+const measureCtx =
+  typeof document === "undefined" ? null : document.createElement("canvas").getContext("2d");
+function textWidth(
+  text: string,
+  fontSize: number,
+  fontWeight = 500,
+  family: string = fonts.display,
+) {
+  if (!measureCtx) return text.length * fontSize * 0.56;
+  measureCtx.font = `${fontWeight} ${fontSize}px ${family}`;
+  return measureCtx.measureText(text).width;
+}
+
+// Accorcia il testo con "…" finche sta in maxWidth; null se non ne resta abbastanza.
+function fitText(
+  text: string,
+  maxWidth: number,
+  fontSize: number,
+  fontWeight: number,
+  family: string,
+) {
+  if (textWidth(text, fontSize, fontWeight, family) <= maxWidth) return text;
+  let cut = text;
+  while (cut.length > 3 && textWidth(cut + "…", fontSize, fontWeight, family) > maxWidth) {
+    cut = cut.slice(0, -1);
+  }
+  return cut.length > 3 ? cut.trimEnd() + "…" : null;
+}
 
 const eventLabel = (ev: TimelineEventListItem, maxLen = LABEL_MAX_CHARS) =>
   `${ev.category_icon ? ev.category_icon + " " : ""}${
@@ -90,7 +121,8 @@ function layoutPoints(
     const x = valueToX(event.time_value);
     const lane = laneEnd.findIndex((end) => end + POINT_LABEL_GAP_PX <= x);
     if (lane !== -1) {
-      laneEnd[lane] = x + MARKER_R * 2 + textWidth(eventLabel(event), LABEL_FONT);
+      // Misurata in grassetto: l'etichetta selezionata non deve invadere la successiva.
+      laneEnd[lane] = x + MARKER_R * 2 + textWidth(eventLabel(event), LABEL_FONT, 700) + 12;
       placed.push({ event, x, lane });
       continue;
     }
@@ -117,7 +149,7 @@ const TextChip: React.FC<{
   fontSize?: number;
   anchor?: "middle" | "start";
 }> = ({ x, y, text, color, fontWeight, fontSize = LABEL_FONT, anchor = "middle" }) => {
-  const approxWidth = textWidth(text, fontSize);
+  const approxWidth = textWidth(text, fontSize, fontWeight) + 12;
   const rectX = anchor === "middle" ? x - approxWidth / 2 : x - 4;
   return (
     <g>
@@ -128,7 +160,7 @@ const TextChip: React.FC<{
         height={fontSize + 6}
         rx={4}
         fill={colors.bgVoid}
-        opacity={0.72}
+        opacity={0.9}
       />
       <text
         x={x}
@@ -230,6 +262,26 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
     [pointEvents, valueToX, laneCount],
   );
 
+  // Titoli delle ere: accorciati alla larghezza visibile dell'era e, se si
+  // sovrappongono (ere annidate o vicine), spostati su una riga sotto.
+  const eraLabels = useMemo(() => {
+    const laneEnd: number[] = [];
+    const labels = new Map<string, { text: string; x: number; y: number }>();
+    for (const era of [...(eras ?? [])].sort((a, b) => a.start_value - b.start_value)) {
+      const x1 = Math.max(0, valueToX(era.start_value));
+      const x2 = Math.min(width, valueToX(era.end_value));
+      const text = fitText(era.label.toUpperCase(), x2 - x1 - 12, ERA_FONT, 600, fonts.body);
+      if (!text || x2 < 0 || x1 > width) continue;
+      const w = textWidth(text, ERA_FONT, 600, fonts.body);
+      const x = (x1 + x2) / 2;
+      let lane = laneEnd.findIndex((end) => end + 12 <= x - w / 2);
+      if (lane === -1) lane = laneEnd.push(0) - 1;
+      laneEnd[lane] = x + w / 2;
+      labels.set(era.id, { text, x, y: 18 + lane * 17 });
+    }
+    return labels;
+  }, [eras, valueToX, width]);
+
   // Posizione locale del marker selezionato (coordinate SVG), con un lato "preferito"
   // in base al tipo di elemento — usato solo come punto di partenza.
   const selectedLocalAnchor = useMemo<{
@@ -329,7 +381,7 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
             if (x2 < 0 || x1 > width) return null;
             const clampedX1 = Math.max(0, x1);
             const clampedX2 = Math.min(width, x2);
-            const labelX = (clampedX1 + clampedX2) / 2;
+            const label = eraLabels.get(era.id);
 
             return (
               <g key={era.id}>
@@ -343,18 +395,20 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
                 />
                 <rect x={x1} y={0} width={2} height={height} fill={era.color} opacity={0.35} />
                 <rect x={x2} y={0} width={2} height={height} fill={era.color} opacity={0.35} />
-                <text
-                  x={labelX}
-                  y={18}
-                  fill={era.color}
-                  fontSize={13}
-                  fontWeight={600}
-                  fontFamily={fonts.body}
-                  textAnchor="middle"
-                  opacity={0.85}
-                >
-                  {era.label.toUpperCase()}
-                </text>
+                {label && (
+                  <text
+                    x={label.x}
+                    y={label.y}
+                    fill={era.color}
+                    fontSize={ERA_FONT}
+                    fontWeight={600}
+                    fontFamily={fonts.body}
+                    textAnchor="middle"
+                    opacity={0.85}
+                  >
+                    {label.text}
+                  </text>
+                )}
               </g>
             );
           })}
@@ -528,6 +582,14 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
             );
           })}
 
+          {/* Steli di tutti gli eventi puntuali, sotto a marker ed etichette (che li coprono) */}
+          {placed.map(({ event: ev, x, lane }) => (
+            <g key={ev.id}>{stem(x, laneY(lane), ev.id === selectedId)}</g>
+          ))}
+          {overflow.map((cluster) => (
+            <g key={cluster.items[0].id}>{stem(cluster.x, laneY(laneCount))}</g>
+          ))}
+
           {/* Eventi puntuali — sempre SOTTO l'asse, una corsia per etichetta */}
           {placed.map(({ event: ev, x, lane }) => {
             if (x < -80 || x > width + 80) return null;
@@ -547,7 +609,6 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
                 onMouseLeave={() => setHoveredId(null)}
                 style={{ cursor: "pointer" }}
               >
-                {stem(x, markerY, isSelected)}
                 <circle
                   cx={x}
                   cy={markerY}
@@ -592,7 +653,6 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
                 }}
                 style={{ cursor: "pointer" }}
               >
-                {stem(cluster.x, y)}
                 <circle
                   cx={cluster.x}
                   cy={y}
